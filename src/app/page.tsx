@@ -1,17 +1,16 @@
 import { ActiveProjects } from "@/components/dashboard/ActiveProjects";
-import { ClockCard } from "@/components/dashboard/ClockCard";
 import { GoalProgress } from "@/components/dashboard/GoalProgress";
 import { RecentNotes } from "@/components/dashboard/RecentNotes";
 import { TodayGoals } from "@/components/dashboard/TodayGoals";
 import { TodayHabits } from "@/components/dashboard/TodayHabits";
 import { TodayTasks } from "@/components/dashboard/TodayTasks";
-import { WeatherCard } from "@/components/dashboard/WeatherCard";
+import { WeatherInline } from "@/components/dashboard/WeatherCard";
 import { WeeklyCalendar } from "@/components/dashboard/WeeklyCalendar";
-import { MobileDashboardOverview, MobileQuickActions } from "@/components/dashboard/MobileDashboardOverview";
+import { MobileDashboardOverview } from "@/components/dashboard/MobileDashboardOverview";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { addDaysToDateString, DEFAULT_TIME_ZONE, getLocalDateString, getWeekDateStrings, isDueWithinHours } from "@/lib/date";
+import { addDaysToDateString, DEFAULT_TIME_ZONE, formatKoreanDateLabel, getGreeting, getLocalDateString, getWeekDateStrings, isDueWithinHours } from "@/lib/date";
 import { createClient } from "@/lib/supabase/server";
 import type { CalendarEvent, DailyGoal, Goal, Habit, Note, Priority, Project, ProjectStatus, Task, TaskStatus } from "@/lib/types";
 import { redirect } from "next/navigation";
@@ -93,23 +92,28 @@ export default async function DashboardPage() {
   // eslint-disable-next-line react-hooks/purity -- Temporary server-side performance instrumentation.
   console.info(`[home-performance] page-data-total: ${(performance.now() - pageStartedAt).toFixed(1)} ms`);
 
+  const todayDate = getLocalDateString(timeZone);
+  const todayEventCount = dashboard.events.filter((event) => event.date === todayDate).length;
+
   return <main className="page-wrap dashboard-page">
     <div className="dashboard-intro">
-      <div className="intro-copy"><span className="eyebrow">MAKE ROOM FOR FOCUS</span><h1>좋은 하루예요, <em>{displayName}</em>님.</h1><p>오늘 해야 할 일에 집중하고, 작은 진전을 쌓아보세요.</p></div>
+      <div className="intro-copy">
+        <p className="intro-meta">{formatKoreanDateLabel(todayDate)}<Suspense fallback={null}><WeatherInline location={weatherLocation} /></Suspense></p>
+        <h1>{getGreeting(timeZone)}, <em>{displayName}</em>님</h1>
+      </div>
       <Link className="button intro-action" href="/planner">일정 계획하기 <span aria-hidden="true">↗</span></Link>
     </div>
-    <MobileDashboardOverview tasks={dashboard.tasks} goals={dailyGoals} habits={dashboard.habits} notes={dashboard.notes} />
+    <MobileDashboardOverview tasks={dashboard.tasks} goals={dailyGoals} habits={dashboard.habits} todayEventCount={todayEventCount} />
     <div className="dashboard-grid">
       <div className="dashboard-row dashboard-row-planning">
-        <WeeklyCalendar events={dashboard.events} tasks={dashboard.calendarTasks} timeZone={timeZone} /><TodayTasks initial={dashboard.tasks} />
+        <TodayTasks initial={dashboard.tasks} /><WeeklyCalendar events={dashboard.events} tasks={dashboard.calendarTasks} timeZone={timeZone} />
       </div>
       <div className="dashboard-row dashboard-row-focus">
         <TodayGoals dailyGoals={dailyGoals} urgentTasks={urgentTasks} timeZone={timeZone} /><TodayHabits initial={dashboard.habits} timeZone={timeZone} /><GoalProgress goals={dashboard.goals} />
       </div>
       <div className="dashboard-row dashboard-row-summary">
-        <ActiveProjects projects={dashboard.projects} /><RecentNotes notes={dashboard.notes} /><ClockCard /><Suspense fallback={<section className="card card-pad weather-card" role="status"><h2 className="card-title">오늘의 날씨</h2><p className="card-meta">날씨를 불러오는 중…</p></section>}><WeatherCard location={weatherLocation} /></Suspense>
+        <ActiveProjects projects={dashboard.projects} /><RecentNotes notes={dashboard.notes} />
       </div>
     </div>
-    <MobileQuickActions />
   </main>;
 }

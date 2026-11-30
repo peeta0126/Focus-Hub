@@ -128,6 +128,25 @@ export function isDueWithinHours(
   return remaining > 0 && remaining < hours * 60 * 60 * 1000;
 }
 
+/** "11월 30일 월요일" for a YYYY-MM-DD string. */
+export function formatKoreanDateLabel(dateString: string): string {
+  const [year, month, day] = dateString.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long", timeZone: "UTC" });
+}
+
+export function getGreeting(timeZone: string = DEFAULT_TIME_ZONE, now: Date = new Date()): string {
+  let hour: number;
+  try {
+    hour = getDateTimePartsInTimeZone(now, timeZone).hour;
+  } catch {
+    hour = getDateTimePartsInTimeZone(now, DEFAULT_TIME_ZONE).hour;
+  }
+  if (hour >= 5 && hour < 12) return "좋은 아침이에요";
+  if (hour >= 12 && hour < 18) return "좋은 오후예요";
+  return "좋은 저녁이에요";
+}
+
 export function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }

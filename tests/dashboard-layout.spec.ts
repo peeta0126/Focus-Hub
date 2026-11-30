@@ -6,7 +6,7 @@ const password = "Test-password-123!";
 const rows = [
   ["weekly-card", "tasks-card"],
   ["today-habits", "today-goals", "goals-card"],
-  ["projects-card", "notes-card", "clock-card", "weather-card"],
+  ["projects-card", "notes-card"],
 ];
 
 test.beforeEach(async ({ page, request }) => {
@@ -115,8 +115,8 @@ test("tablet and mobile keep their existing placement and content-sized cards", 
       const tasks = await page.locator(".tasks-card").boundingBox();
       const habits = await page.locator(".today-habits").boundingBox();
       const goals = await page.locator(".today-goals").boundingBox();
-      expect(tasks!.y).toBeGreaterThanOrEqual(calendar!.y + calendar!.height);
-      expect(habits!.y).toBeGreaterThanOrEqual(tasks!.y + tasks!.height);
+      expect(calendar!.y).toBeGreaterThanOrEqual(tasks!.y + tasks!.height);
+      expect(habits!.y).toBeGreaterThanOrEqual(calendar!.y + calendar!.height);
       expect(goals!.y).toBeGreaterThanOrEqual(habits!.y + habits!.height);
       expect(tasks!.height).toBeLessThan(390);
       await expect(page.locator(".notes-card")).toBeHidden();

@@ -112,6 +112,13 @@ function weekday(date: string) {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("ko-KR", { weekday: "short", timeZone: "UTC" });
 }
 
+/** One-line weather for the dashboard header, e.g. " · 충주시 13° 맑음". Renders nothing when unavailable. */
+export async function WeatherInline({ location }: { location: string }) {
+  const weather = await measureWeatherStep("weather-total", () => getWeather(location));
+  if (!weather) return null;
+  return <span className="intro-weather"> · {location} {Math.round(weather.temperature)}° {weatherLabel(weather.weatherCode)}</span>;
+}
+
 export async function WeatherCard({ location }: { location: string }) {
   const weather = await measureWeatherStep("weather-total", () => getWeather(location));
 
