@@ -156,11 +156,13 @@ create table if not exists public.events (
   title text not null,
   description text not null default '',
   event_date date not null,
+  end_date date,
   start_time time,
   end_time time,
   category text not null default '일정',
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint events_end_date_after_start check (end_date is null or end_date >= event_date)
 );
 
 create table if not exists public.settings (

@@ -111,6 +111,11 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .field-error, .login-error { color: var(--danger); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .form-grid { display: grid; gap: 20px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 16px; }
+.form-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.field label small { color: var(--muted); font-weight: 400; }
+.button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); background: transparent; }
+.button.danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.form-actions .form-delete { margin-right: auto; }
 html.modal-open, html.modal-open body { overflow: hidden; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #03060dd1; padding: 24px; }
 .modal { width: min(540px, 100%); max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; box-shadow: var(--overlay-shadow); animation: dialog-enter var(--motion) ease-out; }
@@ -120,7 +125,14 @@ html.modal-open, html.modal-open body { overflow: hidden; }
 .modal .form-actions .button { min-width: 88px; }
 .sheet-handle { display: none; }
 @keyframes dialog-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-.toast { position: fixed; z-index: 130; right: 24px; bottom: 24px; max-width: min(460px, calc(100vw - 32px)); padding: 14px 18px; border: 1px solid var(--accent); border-radius: 10px; color: var(--text); background: var(--surface); box-shadow: var(--overlay-shadow); font-size: 13px; }
+/* Single source of truth for toasts: anchored bottom-right, height follows content. */
+.toast { position: fixed; z-index: 130; top: auto; left: auto; right: 24px; bottom: 24px; height: auto; width: max-content; max-width: min(420px, calc(100vw - 32px)); padding: 10px 8px 10px 14px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--surface); box-shadow: var(--overlay-shadow); font-size: 14px; animation: toast-enter var(--motion) ease-out; }
+.toast-icon { display: grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 800; }
+.toast-success .toast-icon { background: var(--accent); color: var(--on-accent); }
+.toast-error { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
+.toast-error .toast-icon { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
+.toast-message { flex: 1; min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+@keyframes toast-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 .asset-placeholder { min-height: 80px; width: 100%; display: grid; place-items: center; background: var(--surface-secondary); color: var(--muted); }
 .asset-placeholder span { font-size: 24px; }
 .theme-options { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; border: 0; padding: 0; margin: 0; }
@@ -183,7 +195,7 @@ html.modal-open, html.modal-open body { overflow: hidden; }
   .modal-head { margin-bottom: 20px; }
   .modal .form-actions { bottom: calc(-1 * max(20px, env(safe-area-inset-bottom))); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
   .form-actions .button { flex: 1; }
-  .toast { bottom: calc(84px + env(safe-area-inset-bottom)); left: 16px; right: 16px; max-width: none; }
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom)); left: 16px; right: 16px; width: auto; max-width: none; }
   .logout-error { left: 16px; right: 16px; }
   .theme-options { gap: 8px; }
   .theme-options button { flex-direction: column; font-size: 12px; }
@@ -201,6 +213,7 @@ html.modal-open, html.modal-open body { overflow: hidden; }
 .priority.high { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .priority.medium { color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, transparent); }
 .priority.low { color: var(--success); background: var(--accent-soft); }
-.toast { display: flex; align-items: center; gap: 16px; }
-.toast button { flex: 0 0 32px; height: 32px; border: 0; background: transparent; color: var(--subtext); font-size: 20px; }
+.toast { display: flex; align-items: center; gap: 10px; }
+.toast button { flex: 0 0 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--subtext); font-size: 20px; }
+.toast button:hover { background: var(--surface-secondary); color: var(--text); }
 @media (max-width: 767px) { .task-check, .toast button { width: 44px; height: 44px; flex-basis: 44px; } }

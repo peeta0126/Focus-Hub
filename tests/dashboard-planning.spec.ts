@@ -1,0 +1,67 @@
+import { expect, test } from "@playwright/test";
+
+const fixture = "http://127.0.0.1:54329";
+const email = "dashboard-planning@example.test";
+const password = "Test-password-123!";
+
+test.beforeEach(async ({ page, request }) => {
+  await request.post(`${fixture}/__test/reset`);
+  await request.post(`${fixture}/auth/v1/signup`, { data: { email, password } });
+  const mail = await (await request.get(`${fixture}/__test/mail?email=${email}`)).json();
+  await page.goto(`/auth/confirm?type=signup&token_hash=${mail.token_hash}`);
+  await expect(page).toHaveURL("/");
+});
+
+test("tasks are added, edited and deleted from the dashboard", async ({ page, request }) => {
+  const tasks = page.locator(".tasks-card");
+  await tasks.getByLabel("새 할 일 제목").fill("대시보드에서 추가");
+  await tasks.getByLabel("새 할 일 제목").press("Enter");
+  await expect(tasks.getByText("대시보드에서 추가")).toBeVisible();
+  await expect(tasks.getByLabel("새 할 일 제목")).toHaveValue("");
+
+  // The toast stays a compact bar instead of stretching down the screen.
+  const toast = page.locator(".toast");
+  await expect(toast).toContainText("할 일을 추가했어요");
+  expect((await toast.boundingBox())!.height).toBeLessThan(100);
+
+  await tasks.getByRole("button", { name: "대시보드에서 추가 수정" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("제목").fill("수정한 할 일");
+  await dialog.getByLabel("우선순위").selectOption("high");
+  await dialog.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(tasks.getByText("수정한 할 일")).toBeVisible();
+
+  page.once("dialog", (confirm) => confirm.accept());
+  await tasks.getByRole("button", { name: "수정한 할 일 삭제" }).click();
+  await expect(tasks.getByText("수정한 할 일")).toHaveCount(0);
+  const data = await (await request.get(`${fixture}/__test/data`)).json();
+  expect(data.tasks).toHaveLength(0);
+});
+
+test("a multi-day event is added from the calendar and spans its days", async ({ page, request }) => {
+  const calendar = page.locator(".weekly-card");
+  await calendar.getByRole("button", { name: "월간", exact: true }).click();
+  await calendar.getByRole("button", { name: "일정 추가", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const start = await dialog.getByLabel("시작일").inputValue();
+  const [year, month, day] = start.split("-").map(Number);
+  const end = new Date(Date.UTC(year, month - 1, day + 2)).toISOString().slice(0, 10);
+  await dialog.getByLabel("일정 이름").fill("3일 여행");
+  await dialog.getByLabel("종료일").fill(end);
+  await dialog.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".toast")).toContainText("일정을 추가했어요");
+
+  const saved = (await (await request.get(`${fixture}/__test/data`)).json()).events;
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toMatchObject({ title: "3일 여행", event_date: start, end_date: end });
+  // The month grid shows whole weeks, so all three days are visible.
+  await expect(calendar.locator(".month-item.event", { hasText: "3일 여행" })).toHaveCount(3);
+
+  await calendar.locator(".calendar-detail-item", { hasText: "3일 여행" }).click();
+  await expect(page.getByRole("dialog").getByLabel("종료일")).toHaveValue(end);
+  page.once("dialog", (confirm) => confirm.accept());
+  await page.getByRole("dialog").getByRole("button", { name: "삭제", exact: true }).click();
+  await expect(calendar.locator(".month-item.event", { hasText: "3일 여행" })).toHaveCount(0);
+});

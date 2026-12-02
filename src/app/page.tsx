@@ -1,12 +1,12 @@
 import { ActiveProjects } from "@/components/dashboard/ActiveProjects";
+import { DashboardPlanning } from "@/components/dashboard/DashboardPlanning";
 import { GoalProgress } from "@/components/dashboard/GoalProgress";
 import { RecentNotes } from "@/components/dashboard/RecentNotes";
 import { TodayGoals } from "@/components/dashboard/TodayGoals";
 import { TodayHabits } from "@/components/dashboard/TodayHabits";
-import { TodayTasks } from "@/components/dashboard/TodayTasks";
 import { WeatherInline } from "@/components/dashboard/WeatherCard";
-import { WeeklyCalendar } from "@/components/dashboard/WeeklyCalendar";
-import { MobileDashboardOverview } from "@/components/dashboard/MobileDashboardOverview";
+import { MobileDashboardOverview, TASK_PREVIEW_LIMIT } from "@/components/dashboard/MobileDashboardOverview";
+import { eventCoversDate, fetchEventsOverlapping } from "@/lib/events";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -55,7 +55,7 @@ export default async function DashboardPage() {
     const tomorrow = addDaysToDateString(today, 1);
     const week = getWeekDateStrings(today);
     const [tasksResult, calendarTasksResult, urgentTasksResult, dailyGoalsResult, projectsResult, goalsResult, habitsResult, recordsResult, notesResult, eventsResult] = await Promise.all([
-      measureHomeStep("tasks", () => supabase.from("tasks").select("*").eq("user_id", user.id).neq("status", "done").order("due_date").order("due_time", { nullsFirst: false }).limit(8)),
+      measureHomeStep("tasks", () => supabase.from("tasks").select("*").eq("user_id", user.id).neq("status", "done").order("due_date").order("due_time", { nullsFirst: false }).limit(TASK_PREVIEW_LIMIT)),
       measureHomeStep("calendar-tasks", () => supabase.from("tasks").select("*").eq("user_id", user.id).gte("due_date", week[0]).lte("due_date", week[6]).order("due_date").order("due_time", { nullsFirst: false })),
       measureHomeStep("urgent-tasks", () => supabase.from("tasks").select("*").eq("user_id", user.id).neq("status", "done").gte("due_date", today).lte("due_date", tomorrow).order("due_date").order("due_time", { nullsFirst: false })),
       measureHomeStep("daily-goals", () => supabase.from("daily_goals").select("*").eq("user_id", user.id).eq("goal_date", today).order("created_at")),
@@ -64,7 +64,7 @@ export default async function DashboardPage() {
       measureHomeStep("habits", () => supabase.from("habits").select("*").eq("user_id", user.id).eq("active", true).limit(6)),
       measureHomeStep("habit-records", () => supabase.from("habit_records").select("habit_id,completed").eq("user_id", user.id).eq("date", today)),
       measureHomeStep("notes", () => supabase.from("notes").select("*").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(5)),
-      measureHomeStep("planner", () => supabase.from("events").select("*").eq("user_id", user.id).gte("event_date", week[0]).lte("event_date", week[6]).order("event_date")),
+      measureHomeStep("planner", () => fetchEventsOverlapping(supabase, user.id, week[0], week[6])),
     ]);
     for (const [name, result] of Object.entries({ tasksResult, calendarTasksResult, urgentTasksResult, dailyGoalsResult, projectsResult, goalsResult, habitsResult, recordsResult, notesResult, eventsResult })) {
       if (result.error) console.error(`Failed to load dashboard ${name}`, result.error);
@@ -84,7 +84,7 @@ export default async function DashboardPage() {
       goals: (goalsResult.data ?? []).map((row): Goal => ({ id: row.id, title: row.title, description: row.description, category: row.category, progress: row.progress, targetDate: row.target_date ?? "", status: row.status as Goal["status"], icon: row.icon ?? "◎" })),
       habits: (habitsResult.data ?? []).map((row): Habit => ({ id: row.id, title: row.title, icon: row.icon ?? "✓", frequency: row.frequency as Habit["frequency"], targetCount: row.target_count, active: row.active, completedToday: completed.has(row.id) })),
       notes: (notesResult.data ?? []).map((row): Note => ({ id: row.id, title: row.title, content: row.content, tags: row.tags ?? [], category: row.category, updatedAt: new Date(row.updated_at).toLocaleDateString("ko-KR", { timeZone }) })),
-      events: (eventsResult.data ?? []).map((row): CalendarEvent => ({ id: row.id, title: row.title, date: row.event_date, startTime: row.start_time ?? "", endTime: row.end_time ?? "", category: row.category, sourceTaskId: row.source_task_id ?? undefined })),
+      events: eventsResult.events,
     };
     }
   }
@@ -93,7 +93,7 @@ export default async function DashboardPage() {
   console.info(`[home-performance] page-data-total: ${(performance.now() - pageStartedAt).toFixed(1)} ms`);
 
   const todayDate = getLocalDateString(timeZone);
-  const todayEventCount = dashboard.events.filter((event) => event.date === todayDate).length;
+  const todayEventCount = dashboard.events.filter((event) => eventCoversDate(event, todayDate)).length;
 
   return <main className="page-wrap dashboard-page">
     <div className="dashboard-intro">
@@ -106,7 +106,7 @@ export default async function DashboardPage() {
     <MobileDashboardOverview tasks={dashboard.tasks} goals={dailyGoals} habits={dashboard.habits} todayEventCount={todayEventCount} />
     <div className="dashboard-grid">
       <div className="dashboard-row dashboard-row-planning">
-        <TodayTasks initial={dashboard.tasks} /><WeeklyCalendar events={dashboard.events} tasks={dashboard.calendarTasks} timeZone={timeZone} />
+        <DashboardPlanning initialTasks={dashboard.tasks} events={dashboard.events} calendarTasks={dashboard.calendarTasks} timeZone={timeZone} />
       </div>
       <div className="dashboard-row dashboard-row-focus">
         <TodayGoals dailyGoals={dailyGoals} urgentTasks={urgentTasks} timeZone={timeZone} /><TodayHabits initial={dashboard.habits} timeZone={timeZone} /><GoalProgress goals={dashboard.goals} />

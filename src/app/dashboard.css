@@ -18,7 +18,7 @@
   .dashboard-row > .card { min-width: 0; }
   .dashboard-row > :is(.tasks-card, .today-goals, .goals-card, .notes-card) { contain: size; min-height: 0; overflow: auto; }
   .dashboard-row > :is(.tasks-card, .today-goals, .goals-card, .notes-card) { display: flex; flex-direction: column; }
-  .dashboard-row :is(.card-header, .filter-tabs, .mobile-focus-progress, .daily-goal-form, .field-error) { flex-shrink: 0; }
+  .dashboard-row :is(.card-header, .task-quick-add, .filter-tabs, .mobile-focus-progress, .daily-goal-form, .field-error) { flex-shrink: 0; }
   .dashboard-row :is(.task-list, .check-list, .goal-list, .recent-list) { min-height: 0; overflow-y: auto; flex: 0 1 auto; align-content: start; }
 }
 .tasks-card { grid-area: tasks; min-height: 390px; }
@@ -106,11 +106,40 @@
 .month-count { display: none; }
 .calendar-message { color: var(--danger); font-size: 12px; }
 .calendar-detail { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
-.calendar-detail-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
-.calendar-detail-head span { color: var(--muted); }
+.calendar-detail-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+.calendar-detail-head > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.calendar-detail-head span { color: var(--muted); font-size: 12px; }
+.detail-add { min-height: 36px; padding: 6px 12px; border: 1px dashed var(--border); border-radius: 8px; background: transparent; color: var(--accent); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.detail-add:hover { border-style: solid; border-color: var(--accent); background: var(--accent-soft); }
 .calendar-detail-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 12px; }
-.calendar-detail-list > div { min-width: 0; display: flex; align-items: center; gap: 8px; }
-.calendar-detail-list > div > span { min-width: 0; }
+.calendar-detail-item { min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid transparent; border-radius: 8px; background: var(--surface-secondary); color: inherit; text-align: left; }
+.calendar-detail-item:hover { border-color: var(--accent); }
+.calendar-detail-item > span { min-width: 0; }
+.calendar-add { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+.calendar-add svg { width: 14px; height: 14px; }
+/* Event blocks are buttons that open the editor. */
+button.event-block { display: block; width: 100%; text-align: left; color: inherit; border-top: 0; border-right: 0; border-bottom: 0; cursor: pointer; }
+button.event-block:hover { filter: brightness(1.15); }
+/* Multi-day events read as one bar across their days. */
+.event-block.span-start, .month-item.span-start { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: -5px; }
+.event-block.span-mid, .month-item.span-mid { border-radius: 0; margin-inline: -5px; }
+.event-block.span-end, .month-item.span-end { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -5px; }
+.event-block.span-mid, .event-block.span-end { border-left-color: transparent; }
+.month-more { display: block; font-size: 10px; color: var(--muted); padding-left: 3px; }
+/* Dashboard task card: inline add, editable rows. */
+.card-action { min-height: 36px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--subtext); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.card-action:hover { color: var(--accent); border-color: var(--accent); }
+.task-quick-add { display: flex; gap: 8px; margin-bottom: 12px; }
+.task-quick-add .input { flex: 1; min-height: 42px; }
+.task-quick-add .button { flex: 0 0 auto; min-height: 42px; }
+.task-quick-add .button:disabled { opacity: .5; cursor: not-allowed; }
+button.task-main { padding: 6px 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+button.task-main:hover strong { color: var(--accent); }
+.task-row-actions { display: flex; gap: 2px; opacity: .55; transition: opacity var(--motion); }
+.task-row:hover .task-row-actions, .task-row:focus-within .task-row-actions { opacity: 1; }
+.row-icon { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--subtext); font-size: 16px; }
+.row-icon:hover { background: var(--surface-secondary); color: var(--text); }
+.row-icon.danger:hover { color: var(--danger); }
 .calendar-detail-list b, .calendar-detail-list small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .calendar-detail-list b { font-size: 12px; font-weight: 550; }
 .calendar-detail-list small, .calendar-detail-list p { font-size: 11px; color: var(--muted); }
@@ -167,6 +196,10 @@
   .tasks-card .task-list { max-height: 320px; overflow-y: auto; }
   .tasks-card .filter-tabs { flex-wrap: nowrap; margin-inline: -4px; padding-inline: 4px; }
   .task-row { min-height: 64px; }
+  .task-row-actions { opacity: 1; }
+  .row-icon { width: 40px; height: 44px; }
+  .calendar-detail-head { flex-wrap: wrap; }
+  .calendar-add { min-height: 38px; }
   .task-check { width: 44px; flex-basis: 44px; height: 44px; }
   .task-check::before { width: 22px; height: 22px; }
   .check-list label { min-height: 44px; }

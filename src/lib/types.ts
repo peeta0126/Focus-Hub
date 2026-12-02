@@ -70,6 +70,9 @@ export interface CalendarEvent {
   id: string;
   title: string;
   date: string;
+  /** Last day of a multi-day event (inclusive); absent for single-day events. */
+  endDate?: string;
+  description?: string;
   startTime: string;
   endTime: string;
   category: string;

@@ -1,0 +1,88 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { emptyStringToNull } from "./date";
+import type { CalendarEvent } from "./types";
+
+const EVENT_COLUMNS = "id,title,description,event_date,end_date,start_time,end_time,category,source_task_id";
+/** Columns that exist before the 202612020001 migration adds end_date. */
+const LEGACY_EVENT_COLUMNS = "id,title,description,event_date,start_time,end_time,category,source_task_id";
+
+export const DEFAULT_EVENT_CATEGORY = "일정";
+export const MISSING_END_DATE_MESSAGE = "여러 날 일정을 쓰려면 Supabase에 end_date 마이그레이션을 먼저 적용해주세요.";
+
+interface EventRow {
+  id: string;
+  title: string;
+  description?: string | null;
+  event_date: string;
+  end_date?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
+  category: string;
+  source_task_id?: string | null;
+}
+
+export interface EventInput {
+  title: string;
+  description: string;
+  date: string;
+  endDate: string;
+  startTime: string;
+  endTime: string;
+  category: string;
+}
+
+export function mapEventRow(row: EventRow): CalendarEvent {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description ?? "",
+    date: row.event_date,
+    endDate: row.end_date && row.end_date > row.event_date ? row.end_date : undefined,
+    startTime: row.start_time ?? "",
+    endTime: row.end_time ?? "",
+    category: row.category,
+    sourceTaskId: row.source_task_id ?? undefined,
+  };
+}
+
+export function eventLastDate(event: Pick<CalendarEvent, "date" | "endDate">): string {
+  return event.endDate && event.endDate > event.date ? event.endDate : event.date;
+}
+
+export function eventCoversDate(event: Pick<CalendarEvent, "date" | "endDate">, date: string): boolean {
+  return event.date <= date && date <= eventLastDate(event);
+}
+
+/** True when the database predates the end_date column (PostgREST/Postgres "undefined column"). */
+export function isMissingEndDateError(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return error.code === "42703" || error.code === "PGRST204" || /end_date/.test(error.message ?? "");
+}
+
+/** Events overlapping [start, end], including multi-day events that began earlier. */
+export async function fetchEventsOverlapping(supabase: SupabaseClient, userId: string, start: string, end: string) {
+  const run = (withEndDate: boolean) => {
+    const base = supabase.from("events").select(withEndDate ? EVENT_COLUMNS : LEGACY_EVENT_COLUMNS).eq("user_id", userId).lte("event_date", end);
+    const ranged = withEndDate ? base.or(`end_date.gte.${start},event_date.gte.${start}`) : base.gte("event_date", start);
+    return ranged.order("event_date").order("start_time");
+  };
+  let result = await run(true);
+  if (result.error && isMissingEndDateError(result.error)) result = await run(false);
+  if (result.error) return { events: [] as CalendarEvent[], error: result.error };
+  const rows = (result.data ?? []) as unknown as EventRow[];
+  const events = rows.map(mapEventRow).filter((event) => event.date <= end && eventLastDate(event) >= start);
+  return { events, error: null };
+}
+
+export function toEventRow(input: EventInput, userId: string) {
+  return {
+    user_id: userId,
+    title: input.title.trim(),
+    description: input.description.trim(),
+    event_date: input.date,
+    end_date: input.endDate && input.endDate > input.date ? input.endDate : null,
+    start_time: emptyStringToNull(input.startTime),
+    end_time: emptyStringToNull(input.endTime),
+    category: input.category.trim() || DEFAULT_EVENT_CATEGORY,
+  };
+}

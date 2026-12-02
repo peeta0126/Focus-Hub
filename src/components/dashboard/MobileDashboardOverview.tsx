@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { DailyGoal, Habit, Task } from "@/lib/types";
 
-/** Task preview query is capped, so a full page is shown as "N+". */
-const TASK_PREVIEW_LIMIT = 8;
+/** The dashboard loads at most this many unfinished tasks; a full page is shown as "N+". */
+export const TASK_PREVIEW_LIMIT = 30;
 
 export function MobileDashboardOverview({ tasks, goals, habits, todayEventCount }: { tasks: Task[]; goals: DailyGoal[]; habits: Habit[]; todayEventCount: number }) {
   const stats: { href: string; label: string; value: string }[] = [
