@@ -15,6 +15,7 @@
     "@supabase/supabase-js": "latest",
     "date-fns": "latest",
     "next": "16.3.8",
+    "openai": "^7.82.1",
     "react": "latest",
     "react-dom": "latest",
     "react-hook-form": "latest",

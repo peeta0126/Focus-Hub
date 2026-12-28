@@ -12,6 +12,8 @@ const VIEW_STORAGE_KEY = "focus-hub:calendar-view:v1";
 const VIEW_CHANGE_EVENT = "focus-hub:calendar-view-changed";
 const weekLabels = ["월", "화", "수", "목", "금", "토", "일"];
 const monthLabels = ["일", "월", "화", "수", "목", "금", "토"];
+/** More tasks than this on one day fold behind a button in the day list. */
+const DAY_TASK_FOLD = 3;
 
 interface CalendarData {
   events: CalendarEvent[];
@@ -175,6 +177,11 @@ export function WeeklyCalendar({ events: initialEvents = [], tasks: initialTasks
   }, [data.events, data.tasks, dates]);
 
   const selectedItems = itemsByDate.get(selectedDate) ?? { events: [], tasks: [] };
+  // In the day list, real events stay visible; tasks (and task-linked events) fold behind a button when there are many.
+  const [tasksOpenFor, setTasksOpenFor] = useState<string | null>(null);
+  const dayEvents = selectedItems.events.filter((event) => !event.sourceTaskId);
+  const dayTaskCount = selectedItems.events.length - dayEvents.length + selectedItems.tasks.length;
+  const foldTasks = dayTaskCount > DAY_TASK_FOLD && tasksOpenFor !== selectedDate;
   const setCalendarView = useCallback((nextView: CalendarView) => {
     window.localStorage.setItem(VIEW_STORAGE_KEY, nextView);
     window.dispatchEvent(new Event(VIEW_CHANGE_EVENT));
@@ -250,8 +257,9 @@ export function WeeklyCalendar({ events: initialEvents = [], tasks: initialTasks
         {onAddEvent && <button type="button" className="detail-add" onClick={() => onAddEvent(selectedDate)}>+ 이 날에 일정 추가</button>}
       </div>
       <div className="calendar-detail-list">
-        {selectedItems.events.map((event) => <button type="button" key={`detail-event-${event.id}`} className="calendar-detail-item" onClick={() => openEvent(event)}><i className={`detail-marker ${event.sourceTaskId ? "task" : "event"}`} /><span><b>{event.title}</b><small>{eventTime(event)} · {event.sourceTaskId ? "할 일" : event.category}</small></span></button>)}
-        {selectedItems.tasks.map((task) => <button type="button" key={`detail-task-${task.id}`} className="calendar-detail-item" onClick={() => onOpenTask?.(task)}><i className="detail-marker task" /><span><b>{task.title}</b><small>{task.status === "done" ? "완료한 할 일" : `${task.dueTime?.slice(0, 5) || "시간 미정"} · 할 일`}</small></span></button>)}
+        {(foldTasks ? dayEvents : selectedItems.events).map((event) => <button type="button" key={`detail-event-${event.id}`} className="calendar-detail-item" onClick={() => openEvent(event)}><i className={`detail-marker ${event.sourceTaskId ? "task" : "event"}`} /><span><b>{event.title}</b><small>{eventTime(event)} · {event.sourceTaskId ? "할 일" : event.category}</small></span></button>)}
+        {!foldTasks && selectedItems.tasks.map((task) => <button type="button" key={`detail-task-${task.id}`} className="calendar-detail-item" onClick={() => onOpenTask?.(task)}><i className="detail-marker task" /><span><b>{task.title}</b><small>{task.status === "done" ? "완료한 할 일" : `${task.dueTime?.slice(0, 5) || "시간 미정"} · 할 일`}</small></span></button>)}
+        {dayTaskCount > DAY_TASK_FOLD && <button type="button" className="calendar-fold" aria-expanded={!foldTasks} onClick={() => setTasksOpenFor(foldTasks ? selectedDate : null)}>{foldTasks ? `할 일 ${dayTaskCount}개 보기` : "할 일 접기"}</button>}
         {!loading && selectedItems.events.length === 0 && selectedItems.tasks.length === 0 ? <p>이 날은 비어 있어요. 날짜를 두 번 누르거나 위 버튼으로 일정을 추가하세요.</p> : null}
       </div>
     </div>

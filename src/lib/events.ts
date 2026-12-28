@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { emptyStringToNull } from "./date";
 import type { CalendarEvent } from "./types";
+import { createUuid } from "./uuid";
 
 const EVENT_COLUMNS = "id,title,description,event_date,end_date,start_time,end_time,category,source_task_id";
 /** Columns that exist before the 202612020001 migration adds end_date. */
@@ -72,6 +73,27 @@ export async function fetchEventsOverlapping(supabase: SupabaseClient, userId: s
   const rows = (result.data ?? []) as unknown as EventRow[];
   const events = rows.map(mapEventRow).filter((event) => event.date <= end && eventLastDate(event) >= start);
   return { events, error: null };
+}
+
+/**
+ * Inserts a new event, or updates `eventId`. On a database without the end_date column,
+ * single-day events still save. Returns a user-facing error, or null on success.
+ */
+export async function writeEvent(supabase: SupabaseClient, userId: string, input: EventInput, eventId?: string): Promise<string | null> {
+  const row = toEventRow(input, userId);
+  const write = (values: Partial<typeof row>) => eventId
+    ? supabase.from("events").update(values).eq("id", eventId).eq("user_id", userId)
+    : supabase.from("events").insert({ id: createUuid(), ...values });
+  let { error } = await write(row);
+  if (error && isMissingEndDateError(error)) {
+    if (row.end_date) return MISSING_END_DATE_MESSAGE;
+    const { end_date: _unused, ...withoutEndDate } = row;
+    void _unused;
+    ({ error } = await write(withoutEndDate));
+  }
+  if (!error) return null;
+  console.error("Failed to save event", error);
+  return "일정을 저장하지 못했습니다. 다시 시도해주세요.";
 }
 
 export function toEventRow(input: EventInput, userId: string) {

@@ -140,6 +140,48 @@ button.task-main:hover strong { color: var(--accent); }
 .row-icon { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--subtext); font-size: 16px; }
 .row-icon:hover { background: var(--surface-secondary); color: var(--text); }
 .row-icon.danger:hover { color: var(--danger); }
+/* Long task lists: fold by heading, cap loose tasks, fold tasks in the calendar day list. */
+.task-more, .calendar-fold { min-height: 40px; margin-top: 6px; border: 1px dashed var(--border); border-radius: 8px; background: transparent; color: var(--subtext); font-size: 13px; font-weight: 600; }
+.task-more:hover, .calendar-fold:hover { color: var(--accent); border-color: var(--accent); }
+.calendar-fold { grid-column: 1 / -1; }
+.task-group { border-bottom: 1px solid var(--border); }
+.task-group-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 0 4px; border: 0; background: transparent; color: inherit; text-align: left; }
+.task-group-head:hover strong { color: var(--accent); }
+.task-group-caret { width: 20px; color: var(--muted); font-size: 12px; }
+.task-group-head strong { font-size: 15px; font-weight: 650; }
+.task-group-count { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--surface-secondary); color: var(--subtext); font-size: 12px; }
+.task-group-items { padding-left: 16px; border-left: 2px solid var(--accent-soft); margin: 0 0 8px 13px; }
+.task-group-items .task-row:last-child { border-bottom: 0; }
+/* Paste organizer: text or KakaoTalk message → tasks and events. */
+.card-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.organize-trigger { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.organize-input { min-height: 200px; resize: vertical; line-height: 1.6; }
+.organize-hint { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.organize-source { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: 13px; line-height: 1.5; }
+.organize-source.rules { background: color-mix(in srgb, var(--warning) 14%, transparent); }
+.organize-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.organize-item { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.organize-item.excluded { opacity: .5; }
+.organize-item-head { display: flex; align-items: center; gap: 8px; }
+.organize-item-head input[type="checkbox"] { width: 20px; height: 20px; flex: none; margin: 0; }
+.organize-title { flex: 1; min-height: 40px; }
+.organize-kind { display: inline-flex; flex: none; padding: 3px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.organize-kind button { min-height: 32px; padding: 4px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--subtext); font-size: 12px; font-weight: 600; }
+.organize-kind button.active { background: var(--accent); color: var(--on-accent); }
+.organize-item-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.organize-item-fields label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.organize-item-fields .input { min-height: 38px; padding: 6px 10px; }
+.organize-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.organize-group, .organize-suggested { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+.organize-group { background: var(--surface-secondary); color: var(--subtext); }
+.organize-suggested { background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); }
+.organize-memo { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.organize-memo .input { min-height: 0; padding: 6px 10px; font-size: 13px; line-height: 1.5; resize: vertical; }
+@media (max-width: 767px) {
+  .organize-item-head { flex-wrap: wrap; }
+  .organize-title { flex-basis: 100%; }
+  .card-actions .card-action { min-height: 40px; }
+}
 .calendar-detail-list b, .calendar-detail-list small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .calendar-detail-list b { font-size: 12px; font-weight: 550; }
 .calendar-detail-list small, .calendar-detail-list p { font-size: 11px; color: var(--muted); }

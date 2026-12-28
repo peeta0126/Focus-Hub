@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { Toast, type ToastTone } from "@/components/common/Toast";
 import { getLocalDateString } from "@/lib/date";
-import { MISSING_END_DATE_MESSAGE, isMissingEndDateError, toEventRow, type EventInput } from "@/lib/events";
+import { writeEvent, type EventInput } from "@/lib/events";
 import { createClient } from "@/lib/supabase/client";
 import { deleteTask, saveTask, setTaskStatus } from "@/lib/tasks";
 import type { CalendarEvent, Task } from "@/lib/types";
 import { createUuid } from "@/lib/uuid";
 import { EventDialog } from "./EventDialog";
+import { OrganizeDialog, type DraftItem } from "./OrganizeDialog";
+import { itemSaveTitle } from "@/lib/organize";
 import { TaskDialog, type TaskDraft } from "./TaskDialog";
 import { TodayTasks } from "./TodayTasks";
 import { WeeklyCalendar } from "./WeeklyCalendar";
@@ -40,6 +42,7 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
   const [tasks, setTasks] = useState(initialTasks);
   const [taskEditor, setTaskEditor] = useState<TaskEditor | null>(null);
   const [eventEditor, setEventEditor] = useState<EventEditor | null>(null);
+  const [organizeOpen, setOrganizeOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null);
   const [calendarVersion, setCalendarVersion] = useState(0);
   const notify = useCallback((message: string, tone: ToastTone = "success") => setToast({ message, tone }), []);
@@ -115,23 +118,8 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
     const editing = eventEditor?.event ?? null;
     const session = await getSession();
     if ("error" in session) return session.error;
-    const { supabase, userId } = session;
-    const row = toEventRow(input, userId);
-    const write = (values: Partial<typeof row>) => editing
-      ? supabase.from("events").update(values).eq("id", editing.id).eq("user_id", userId)
-      : supabase.from("events").insert({ id: createUuid(), ...values });
-    let { error } = await write(row);
-    if (error && isMissingEndDateError(error)) {
-      // Database without the end_date column: single-day events still save.
-      if (row.end_date) return MISSING_END_DATE_MESSAGE;
-      const { end_date: _unused, ...withoutEndDate } = row;
-      void _unused;
-      ({ error } = await write(withoutEndDate));
-    }
-    if (error) {
-      console.error("Failed to save event", error);
-      return "일정을 저장하지 못했습니다. 다시 시도해주세요.";
-    }
+    const error = await writeEvent(session.supabase, session.userId, input, editing?.id);
+    if (error) return error;
     setEventEditor(null);
     refreshCalendar();
     notify(editing ? "일정을 수정했어요." : "일정을 추가했어요.");
@@ -153,6 +141,35 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
     notify("일정을 삭제했어요.");
   };
 
+  /** Saves the items chosen in the paste organizer; keeps the dialog open with an error if any fail. */
+  const registerItems = async (items: DraftItem[]) => {
+    const session = await getSession();
+    if ("error" in session) return session.error;
+    const failed: string[] = [];
+    let saved = 0;
+    for (const item of items) {
+      const title = itemSaveTitle(item);
+      if (item.kind === "task") {
+        const task: Task = { id: createUuid(), title, description: item.memo, status: "todo", priority: item.priority, category: item.category, dueDate: item.date ?? today, dueTime: item.startTime ?? undefined };
+        const result = await saveTask(session.supabase, session.userId, task, true);
+        if (result.taskSaved) { putTask(task); saved += 1; } else failed.push(item.title);
+      } else if (item.kind === "event") {
+        const error = await writeEvent(session.supabase, session.userId, {
+          title, description: item.memo, date: item.date ?? today, endDate: item.endDate ?? "", startTime: item.startTime ?? "", endTime: item.endTime ?? "", category: item.category,
+        });
+        if (error) failed.push(item.title); else saved += 1;
+      } else {
+        const { error } = await session.supabase.from("notes").insert({ user_id: session.userId, title, content: item.memo, category: item.category || "메모" });
+        if (error) { console.error("Failed to save organized note", error); failed.push(item.title); } else saved += 1;
+      }
+    }
+    if (saved) refreshCalendar();
+    if (failed.length) return `${saved}개 등록, ${failed.length}개 실패: ${failed.join(", ")}. 실패한 항목만 남기고 다시 등록해주세요.`;
+    setOrganizeOpen(false);
+    notify(`${saved}개를 등록했어요.`);
+    return null;
+  };
+
   const editingTask = taskEditor?.task ?? null;
   const editingEvent = eventEditor?.event ?? null;
 
@@ -164,6 +181,7 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
       onOpen={(task) => setTaskEditor({ task, defaultDate: today })}
       onDelete={removeTask}
       onCreate={() => setTaskEditor({ task: null, defaultDate: today })}
+      onOrganize={() => setOrganizeOpen(true)}
     />
     <WeeklyCalendar
       events={events}
@@ -190,6 +208,7 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
       onSave={saveEvent}
       onDelete={editingEvent ? () => removeEvent(editingEvent) : undefined}
     />}
+    {organizeOpen && <OrganizeDialog timeZone={timeZone} onClose={() => setOrganizeOpen(false)} onRegister={registerItems} />}
     {toast && <Toast message={toast.message} tone={toast.tone} onDone={() => setToast(null)} />}
   </>;
 }
