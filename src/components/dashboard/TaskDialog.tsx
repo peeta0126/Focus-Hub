@@ -50,7 +50,7 @@ export function TaskDialog({ task, defaultDate, onClose, onSave, onDelete }: Tas
 
   return <Modal open title={task ? "할 일 수정" : "새 할 일"} onClose={onClose}>
     <form className="form-grid" onSubmit={submit} noValidate>
-      <div className="field"><label htmlFor={`${id}-title`}>제목</label><input id={`${id}-title`} className="input" value={draft.title} maxLength={100} onChange={(event) => update("title", event.target.value)} placeholder="무엇을 해야 하나요?" /></div>
+      <div className="field"><label htmlFor={`${id}-title`}>제목</label><input id={`${id}-title`} className="input" value={draft.title} maxLength={100} onChange={(event) => update("title", event.target.value)} placeholder="할 일 입력" /></div>
       <div className="form-row-2">
         <div className="field"><label htmlFor={`${id}-category`}>카테고리</label><select id={`${id}-category`} className="input" value={draft.category} onChange={(event) => update("category", event.target.value)}>{categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></div>
         <div className="field"><label htmlFor={`${id}-priority`}>우선순위</label><select id={`${id}-priority`} className="input" value={draft.priority} onChange={(event) => update("priority", event.target.value as Priority)}><option value="high">높음</option><option value="medium">보통</option><option value="low">낮음</option></select></div>

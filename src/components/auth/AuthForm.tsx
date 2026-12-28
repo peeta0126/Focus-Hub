@@ -109,7 +109,7 @@ export function AuthForm({ mode, initialError = "" }: { mode: Mode; initialError
       <label htmlFor={name}>{label}</label>
       <input id={name} name={name} type={type} className="input" autoComplete={autoComplete} required disabled={isSubmitting || completed}
         aria-invalid={Boolean(errors[name])} aria-describedby={errors[name] ? `${name}-error` : name === "password" && needsConfirmation ? "password-hint" : undefined}
-        minLength={name === "password" ? mode === "login" ? 6 : 8 : undefined} placeholder={name === "email" ? "you@example.com" : "••••••••"} />
+        minLength={name === "password" ? mode === "login" ? 6 : 8 : undefined} placeholder={name === "email" ? "이메일 입력" : "비밀번호 입력"} />
       {name === "password" && needsConfirmation && <small id="password-hint" className="auth-hint">8자 이상 입력해주세요.</small>}
       {errors[name] && <small id={`${name}-error`} className="field-error">{errors[name]}</small>}
     </div>;

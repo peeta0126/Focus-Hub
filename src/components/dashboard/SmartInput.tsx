@@ -54,7 +54,7 @@ export function SmartInput({ timeZone, onOrganized }: SmartInputProps) {
 
   return <form className="smart-input" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
     <div className="smart-input-box">
-      <textarea ref={field} rows={1} value={text} maxLength={ORGANIZE_MAX_LENGTH} readOnly={busy} onChange={(event) => setText(event.target.value)} onKeyDown={onKeyDown} placeholder="예: 금요일부터 일요일까지 여행" aria-label="일정이나 할 일을 편하게 적기" />
+      <textarea ref={field} rows={1} value={text} maxLength={ORGANIZE_MAX_LENGTH} readOnly={busy} onChange={(event) => setText(event.target.value)} onKeyDown={onKeyDown} placeholder="정리할 내용 입력" aria-label="일정이나 할 일을 편하게 적기" />
       <button type="submit" disabled={!text.trim() || busy}>{busy ? "정리 중…" : "정리"}</button>
     </div>
     {error && <p className="field-error" role="alert">{error}</p>}

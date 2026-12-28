@@ -187,7 +187,7 @@ export function ProjectManager({ initialProjects, userId }: { initialProjects: P
     </section>
 
     <div className="project-toolbar">
-      <label className="project-search"><Icon name="search" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="프로젝트 제목이나 내용을 검색하세요..." aria-label="프로젝트 검색" /></label>
+      <label className="project-search"><Icon name="search" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="프로젝트 제목이나 내용 검색" aria-label="프로젝트 검색" /></label>
       <select value={status} onChange={(event) => setStatus(event.target.value as typeof status)} aria-label="프로젝트 상태 필터"><option value="all">상태 전체</option><option value="planning">기획 중</option><option value="active">진행 중</option><option value="completed">완료</option><option value="paused">보류</option></select>
       <select value={sort} onChange={(event) => setSort(event.target.value as Sort)} aria-label="프로젝트 정렬"><option value="newest">최신순</option><option value="oldest">오래된순</option><option value="progress-desc">진행률 높은순</option><option value="progress-asc">진행률 낮은순</option></select>
       <div className="project-view-toggle" aria-label="보기 방식">

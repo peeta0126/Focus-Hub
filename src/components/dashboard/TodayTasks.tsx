@@ -79,7 +79,7 @@ export function TodayTasks({ tasks, onToggle, onQuickAdd, onOpen, onDelete, onCr
       <button type="button" className="card-action" onClick={onCreate}>+ 자세히 추가</button>
     </div>
     <form className="task-quick-add" onSubmit={submit}>
-      <input className="input" value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} placeholder="할 일을 입력하고 Enter" aria-label="새 할 일 제목" />
+      <input className="input" value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} placeholder="할 일 입력" aria-label="새 할 일 제목" />
       <button type="submit" className="button primary" disabled={!title.trim() || adding}>추가</button>
     </form>
     <div className="filter-tabs" role="group" aria-label="할 일 카테고리">{filters.map((item) => <button key={item} type="button" className={filter === item ? "active" : ""} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</button>)}</div>

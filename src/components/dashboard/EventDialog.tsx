@@ -47,7 +47,7 @@ export function EventDialog({ event, defaultDate, onClose, onSave, onDelete }: E
 
   return <Modal open title={event ? "일정 수정" : "새 일정"} onClose={onClose}>
     <form className="form-grid" onSubmit={submit} noValidate>
-      <div className="field"><label htmlFor={`${id}-title`}>일정 이름</label><input id={`${id}-title`} className="input" value={draft.title} maxLength={100} onChange={(change) => update("title", change.target.value)} placeholder="예: 설상스키, 프로젝트 회의" /></div>
+      <div className="field"><label htmlFor={`${id}-title`}>일정 이름</label><input id={`${id}-title`} className="input" value={draft.title} maxLength={100} onChange={(change) => update("title", change.target.value)} placeholder="일정 이름 입력" /></div>
       <div className="form-row-2">
         <div className="field"><label htmlFor={`${id}-start`}>시작일</label><input id={`${id}-start`} type="date" className="input" value={draft.date} onChange={(change) => setStartDate(change.target.value)} /></div>
         <div className="field"><label htmlFor={`${id}-end`}>종료일</label><input id={`${id}-end`} type="date" className="input" value={draft.endDate} min={draft.date} onChange={(change) => update("endDate", change.target.value)} /></div>
