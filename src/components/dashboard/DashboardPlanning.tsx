@@ -11,8 +11,9 @@ import { deleteTask, saveTask, setTaskStatus } from "@/lib/tasks";
 import type { CalendarEvent, Task } from "@/lib/types";
 import { createUuid } from "@/lib/uuid";
 import { EventDialog } from "./EventDialog";
-import { OrganizeDialog, type DraftItem } from "./OrganizeDialog";
-import { itemSaveTitle } from "@/lib/organize";
+import { OrganizeDialog } from "./OrganizeDialog";
+import { itemSaveTitle, type OrganizedItem, type OrganizeResponse } from "@/lib/organize";
+import { SmartInput } from "./SmartInput";
 import { TaskDialog, type TaskDraft } from "./TaskDialog";
 import { TodayTasks } from "./TodayTasks";
 import { WeeklyCalendar } from "./WeeklyCalendar";
@@ -20,6 +21,24 @@ import { WeeklyCalendar } from "./WeeklyCalendar";
 type Session = { supabase: SupabaseClient; userId: string } | { error: string };
 type TaskEditor = { task: Task | null; defaultDate: string };
 type EventEditor = { event: CalendarEvent | null; defaultDate: string };
+type Notice = { message: string; tone: ToastTone; action?: { label: string; run: () => void } };
+type SavedRow = { table: "tasks" | "events" | "notes"; id: string };
+
+/** Up to this many plainly stated items are registered at once; more go through the review step. */
+const DIRECT_LIMIT = 3;
+
+function shortDate(date: string) {
+  return `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
+}
+
+/** Says what was registered and when, so a misread date is noticed right away. */
+function savedMessage(items: OrganizedItem[]) {
+  if (items.length !== 1) return `${items.length}개를 등록했어요.`;
+  const [item] = items;
+  const kind = { task: "할 일", event: "일정", note: "메모" }[item.kind];
+  const when = item.date ? ` (${shortDate(item.date)}${item.endDate ? `~${shortDate(item.endDate)}` : ""}${item.kind === "task" ? "까지" : ""}${item.startTime ? ` ${item.startTime}` : ""})` : "";
+  return `${kind} 등록: ${itemSaveTitle(item)}${when}`;
+}
 
 async function getSession(): Promise<Session> {
   const supabase = createClient();
@@ -42,8 +61,10 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
   const [tasks, setTasks] = useState(initialTasks);
   const [taskEditor, setTaskEditor] = useState<TaskEditor | null>(null);
   const [eventEditor, setEventEditor] = useState<EventEditor | null>(null);
-  const [organizeOpen, setOrganizeOpen] = useState(false);
-  const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null);
+  const [review, setReview] = useState<OrganizeResponse | null>(null);
+  /** Remounts the input bar, clearing it, once a reviewed text is registered. */
+  const [inputKey, setInputKey] = useState(0);
+  const [toast, setToast] = useState<Notice | null>(null);
   const [calendarVersion, setCalendarVersion] = useState(0);
   const notify = useCallback((message: string, tone: ToastTone = "success") => setToast({ message, tone }), []);
   const router = useRouter();
@@ -141,32 +162,70 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
     notify("일정을 삭제했어요.");
   };
 
-  /** Saves the items chosen in the paste organizer; keeps the dialog open with an error if any fail. */
-  const registerItems = async (items: DraftItem[]) => {
+  const undoRegister = async (rows: SavedRow[]) => {
+    setToast(null);
     const session = await getSession();
-    if ("error" in session) return session.error;
-    const failed: string[] = [];
-    let saved = 0;
+    if ("error" in session) { notify(session.error, "error"); return; }
+    let failed = false;
+    for (const { table, id } of rows) {
+      const { error } = await session.supabase.from(table).delete().eq("id", id).eq("user_id", session.userId);
+      if (error) { console.error("Failed to undo", table, error); failed = true; continue; }
+      if (table === "tasks") setTasks((current) => current.filter((task) => task.id !== id));
+    }
+    refreshCalendar();
+    notify(failed ? "일부 항목을 되돌리지 못했습니다." : "등록을 되돌렸어요.", failed ? "error" : "success");
+  };
+
+  /** Saves organized items and offers undo; returns the ones that failed, or null when all were saved. */
+  const registerItems = async (items: OrganizedItem[]) => {
+    const session = await getSession();
+    if ("error" in session) return { error: session.error, failed: items };
+    const failed: OrganizedItem[] = [];
+    const rows: SavedRow[] = [];
+    let reason = "";
     for (const item of items) {
       const title = itemSaveTitle(item);
+      const id = createUuid();
+      let error: string | null;
       if (item.kind === "task") {
-        const task: Task = { id: createUuid(), title, description: item.memo, status: "todo", priority: item.priority, category: item.category, dueDate: item.date ?? today, dueTime: item.startTime ?? undefined };
+        const task: Task = { id, title, description: item.memo, status: "todo", priority: item.priority, category: item.category, dueDate: item.date ?? today, dueTime: item.startTime ?? undefined };
         const result = await saveTask(session.supabase, session.userId, task, true);
-        if (result.taskSaved) { putTask(task); saved += 1; } else failed.push(item.title);
+        error = result.taskSaved ? null : result.error ?? "할 일을 저장하지 못했습니다.";
+        if (!error) putTask(task);
       } else if (item.kind === "event") {
-        const error = await writeEvent(session.supabase, session.userId, {
+        error = await writeEvent(session.supabase, session.userId, {
           title, description: item.memo, date: item.date ?? today, endDate: item.endDate ?? "", startTime: item.startTime ?? "", endTime: item.endTime ?? "", category: item.category,
-        });
-        if (error) failed.push(item.title); else saved += 1;
+        }, undefined, id);
       } else {
-        const { error } = await session.supabase.from("notes").insert({ user_id: session.userId, title, content: item.memo, category: item.category || "메모" });
-        if (error) { console.error("Failed to save organized note", error); failed.push(item.title); } else saved += 1;
+        const { error: noteError } = await session.supabase.from("notes").insert({ id, user_id: session.userId, title, content: item.memo, category: item.category || "메모" });
+        if (noteError) console.error("Failed to save organized note", noteError);
+        error = noteError ? "메모를 저장하지 못했습니다." : null;
       }
+      if (error) { failed.push(item); reason ||= error; }
+      else rows.push({ table: item.kind === "task" ? "tasks" : item.kind === "event" ? "events" : "notes", id });
     }
-    if (saved) refreshCalendar();
-    if (failed.length) return `${saved}개 등록, ${failed.length}개 실패: ${failed.join(", ")}. 실패한 항목만 남기고 다시 등록해주세요.`;
-    setOrganizeOpen(false);
-    notify(`${saved}개를 등록했어요.`);
+    if (rows.length) refreshCalendar();
+    if (failed.length) return { error: `${rows.length ? `${rows.length}개는 등록했고, ` : ""}${failed.length}개는 등록하지 못했어요. ${reason}`, failed };
+    setToast({ message: savedMessage(items), tone: "success", action: { label: "되돌리기", run: () => void undoRegister(rows) } });
+    return null;
+  };
+
+  /** Plain, short input is registered right away; long, inferred or incomplete results are reviewed first. */
+  const handleOrganized = async (result: OrganizeResponse) => {
+    const clear = result.source === "ai" && result.items.length <= DIRECT_LIMIT
+      && result.items.every((item) => !item.suggested && (item.kind !== "event" || item.date));
+    if (!clear) { setReview(result); return false; }
+    const problem = await registerItems(result.items);
+    if (!problem) return true;
+    setReview({ items: problem.failed, source: result.source, notice: problem.error });
+    return false;
+  };
+
+  const registerReviewed = async (items: OrganizedItem[]) => {
+    const problem = await registerItems(items);
+    if (problem) return problem;
+    setReview(null);
+    setInputKey((key) => key + 1);
     return null;
   };
 
@@ -174,15 +233,14 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
   const editingEvent = eventEditor?.event ?? null;
 
   return <>
+    <SmartInput key={inputKey} timeZone={timeZone} onOrganized={handleOrganized} />
     <TodayTasks
       tasks={tasks}
       onToggle={toggleTask}
       onQuickAdd={quickAddTask}
       onOpen={(task) => setTaskEditor({ task, defaultDate: today })}
       onDelete={removeTask}
-      onCreate={() => setTaskEditor({ task: null, defaultDate: today })}
-      onOrganize={() => setOrganizeOpen(true)}
-    />
+      onCreate={() => setTaskEditor({ task: null, defaultDate: today })}    />
     <WeeklyCalendar
       events={events}
       tasks={calendarTasks}
@@ -208,7 +266,7 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
       onSave={saveEvent}
       onDelete={editingEvent ? () => removeEvent(editingEvent) : undefined}
     />}
-    {organizeOpen && <OrganizeDialog timeZone={timeZone} onClose={() => setOrganizeOpen(false)} onRegister={registerItems} />}
-    {toast && <Toast message={toast.message} tone={toast.tone} onDone={() => setToast(null)} />}
+    {review && <OrganizeDialog result={review} onClose={() => setReview(null)} onRegister={registerReviewed} />}
+    {toast && <Toast message={toast.message} tone={toast.tone} action={toast.action} onDone={() => setToast(null)} />}
   </>;
 }

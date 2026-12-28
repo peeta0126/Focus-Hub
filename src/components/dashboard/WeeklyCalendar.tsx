@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Icon } from "@/components/common/Icon";
 import { getCalendarRange, getDateRangeStrings, shiftMonth, type CalendarView } from "@/lib/calendar";
 import { addDaysToDateString, getLocalDateString } from "@/lib/date";
-import { eventCoversDate, eventLastDate, fetchEventsOverlapping } from "@/lib/events";
+import { eventCoversDate, eventLastDate, fetchEventsOverlapping, layoutSpans, type EventSpan } from "@/lib/events";
 import { createClient } from "@/lib/supabase/client";
 import type { CalendarEvent, Priority, Task, TaskStatus } from "@/lib/types";
 
@@ -14,6 +14,8 @@ const weekLabels = ["월", "화", "수", "목", "금", "토", "일"];
 const monthLabels = ["일", "월", "화", "수", "목", "금", "토"];
 /** More tasks than this on one day fold behind a button in the day list. */
 const DAY_TASK_FOLD = 3;
+/** Lines shown in a month cell before "+N". */
+const MONTH_SLOTS = 2;
 
 interface CalendarData {
   events: CalendarEvent[];
@@ -38,12 +40,18 @@ function eventTime(event: CalendarEvent) {
   return "시간 미정";
 }
 
-/** Position of a date inside a multi-day event, for joined bar styling. */
-function spanClass(event: CalendarEvent, date: string) {
-  if (!event.endDate) return "";
-  if (date === event.date) return " span-start";
-  if (date === eventLastDate(event)) return " span-end";
-  return " span-mid";
+/** Places one bar over the days it covers in a week row. */
+function spanStyle(span: EventSpan) {
+  return { "--start": span.start, "--days": span.end - span.start + 1, "--lane": span.lane } as CSSProperties;
+}
+
+function spanClass(span: EventSpan) {
+  return `${span.continuesBefore ? " continues-before" : ""}${span.continuesAfter ? " continues-after" : ""}`;
+}
+
+/** Lines to leave free in a day so its own items start below the bars crossing it. */
+function lanesOn(spans: EventSpan[], index: number) {
+  return spans.reduce((lanes, span) => span.start <= index && index <= span.end ? Math.max(lanes, span.lane + 1) : lanes, 0);
 }
 
 function rangeKey(view: CalendarView, start: string, end: string) {
@@ -171,10 +179,15 @@ export function WeeklyCalendar({ events: initialEvents = [], tasks: initialTasks
     for (const task of data.tasks) {
       if (!linkedTaskIds.has(task.id)) result.get(task.dueDate)?.tasks.push(task);
     }
-    // Multi-day events first, so their bar is never hidden behind "+N" on a busy day.
+    // Multi-day events first in the day list below the calendar.
     for (const items of result.values()) items.events.sort((a, b) => Number(Boolean(b.endDate)) - Number(Boolean(a.endDate)));
     return result;
   }, [data.events, data.tasks, dates]);
+  /** Each calendar row with its multi-day events, drawn once per row instead of once per day. */
+  const weeks = useMemo(() => Array.from({ length: dates.length / 7 }, (_, index) => {
+    const days = dates.slice(index * 7, index * 7 + 7);
+    return { days, spans: layoutSpans(data.events, days) };
+  }), [data.events, dates]);
 
   const selectedItems = itemsByDate.get(selectedDate) ?? { events: [], tasks: [] };
   // In the day list, real events stay visible; tasks (and task-linked events) fold behind a button when there are many.
@@ -227,28 +240,41 @@ export function WeeklyCalendar({ events: initialEvents = [], tasks: initialTasks
         return <div key={date} className={`day-column${date === today ? " today" : ""}${date === selectedDate ? " selected" : ""}`}>
           <button type="button" className="day-head" aria-label={`${date} 선택`} aria-pressed={date === selectedDate} onClick={() => setSelectedDate(date)} onDoubleClick={() => onAddEvent?.(date)}><span>{weekLabels[index]}</span><b>{dateNumber(date)}</b></button>
           <div className="day-events">
-            {items.events.map((event) => <button type="button" key={`event-${event.id}`} className={`event-block cat-${event.category}${spanClass(event, date)}`} onClick={() => openEvent(event)}><strong>{event.title}</strong><span>{eventTime(event)}</span></button>)}
+            {lanesOn(weeks[0].spans, index) > 0 && <span className="week-bar-space" style={{ "--lanes": lanesOn(weeks[0].spans, index) } as CSSProperties} aria-hidden="true" />}
+            {items.events.filter((event) => !event.endDate).map((event) => <button type="button" key={`event-${event.id}`} className={`event-block cat-${event.category}`} onClick={() => openEvent(event)}><strong>{event.title}</strong><span>{eventTime(event)}</span></button>)}
             {items.tasks.map((task) => <button type="button" key={`task-${task.id}`} className={`event-block calendar-task${task.status === "done" ? " done" : ""}`} onClick={() => onOpenTask?.(task)}><strong>{task.title}</strong><span>{task.status === "done" ? "완료" : task.dueTime?.slice(0, 5) || "할 일"}</span></button>)}
           </div>
         </div>;
       })}
+      {weeks[0].spans.map((span) => <button type="button" key={span.event.id} className={`event-block week-bar cat-${span.event.category}${spanClass(span)}`} style={spanStyle(span)} onClick={() => openEvent(span.event)}><strong>{span.event.title}</strong><span>{eventTime(span.event)}</span></button>)}
     </div> : <div className="month-calendar" role="group" aria-label={title}>
       <div className="month-weekdays" aria-hidden="true">{monthLabels.map((label) => <span key={label}>{label}</span>)}</div>
       <div className="month-grid">
-        {dates.map((date) => {
+        {weeks.map(({ days, spans }) => <div key={days[0]} className="month-week">{days.map((date, index) => {
           const items = itemsByDate.get(date) ?? { events: [], tasks: [] };
           const count = items.events.length + items.tasks.length;
+          const bars = spans.filter((span) => span.lane < MONTH_SLOTS && span.start <= index && index <= span.end);
+          const lanes = lanesOn(bars, index);
+          const dayOnly = items.events.filter((event) => !event.endDate).slice(0, MONTH_SLOTS - lanes);
+          const dayTasks = items.tasks.slice(0, MONTH_SLOTS - lanes - dayOnly.length);
+          const hidden = count - bars.length - dayOnly.length - dayTasks.length;
           const outside = date.slice(0, 7) !== currentMonth;
           return <button key={date} type="button" className={`month-day${outside ? " outside" : ""}${date === today ? " today" : ""}${date === selectedDate ? " selected" : ""}`} aria-label={`${date}${count ? `, 일정과 할 일 ${count}개` : ", 일정 없음"}`} aria-pressed={date === selectedDate} onClick={() => setSelectedDate(date)} onDoubleClick={() => onAddEvent?.(date)}>
             <span className="month-day-number">{dateNumber(date)}</span>
             <span className="month-day-items">
-              {items.events.slice(0, 2).map((event) => <span key={`event-${event.id}`} className={`month-item event${spanClass(event, date)}`}>{event.title}</span>)}
-              {items.tasks.slice(0, Math.max(0, 2 - items.events.length)).map((task) => <span key={`task-${task.id}`} className="month-item task">{task.status === "done" ? "✓ " : ""}{task.title}</span>)}
-              {count > 2 ? <span className="month-more">+{count - 2}</span> : null}
+              {lanes > 0 ? <span className="month-bar-space" style={{ "--lanes": lanes } as CSSProperties} /> : null}
+              {dayOnly.map((event) => <span key={`event-${event.id}`} className="month-item event">{event.title}</span>)}
+              {dayTasks.map((task) => <span key={`task-${task.id}`} className="month-item task">{task.status === "done" ? "✓ " : ""}{task.title}</span>)}
+              {hidden > 0 ? <span className="month-more">+{hidden}</span> : null}
             </span>
             {count ? <span className="month-count" aria-hidden="true">{count}</span> : null}
           </button>;
         })}
+          {spans.filter((span) => span.lane < MONTH_SLOTS).map((span) => {
+            const outside = days.slice(span.start, span.end + 1).every((date) => date.slice(0, 7) !== currentMonth);
+            return <span key={span.event.id} className={`month-item month-bar${spanClass(span)}${outside ? " outside" : ""}`} style={spanStyle(span)} aria-hidden="true">{span.event.title}</span>;
+          })}
+        </div>)}
       </div>
     </div>}
     <div className="calendar-detail" aria-live="polite">

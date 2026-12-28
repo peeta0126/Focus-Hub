@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { layoutSpans } from "../src/lib/events";
+import type { CalendarEvent } from "../src/lib/types";
 
 const fixture = "http://127.0.0.1:54329";
 const email = "dashboard-planning@example.test";
@@ -39,14 +41,18 @@ test("tasks are added, edited and deleted from the dashboard", async ({ page, re
   expect(data.tasks).toHaveLength(0);
 });
 
-test("a multi-day event is added from the calendar and spans its days", async ({ page, request }) => {
+test("a multi-day event is added from the calendar and is drawn once across its days", async ({ page, request }, info) => {
   const calendar = page.locator(".weekly-card");
   await calendar.getByRole("button", { name: "월간", exact: true }).click();
   await calendar.getByRole("button", { name: "일정 추가", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  const start = await dialog.getByLabel("시작일").inputValue();
-  const [year, month, day] = start.split("-").map(Number);
-  const end = new Date(Date.UTC(year, month - 1, day + 2)).toISOString().slice(0, 10);
+  // Tuesday to Thursday of the week holding the 15th: always one row of the visible month.
+  const [year, month] = (await dialog.getByLabel("시작일").inputValue()).split("-").map(Number);
+  const tuesday = 15 - new Date(Date.UTC(year, month - 1, 15)).getUTCDay() + 2;
+  const iso = (day: number) => new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
+  const start = iso(tuesday);
+  const end = iso(tuesday + 2);
+  await dialog.getByLabel("시작일").fill(start);
   await dialog.getByLabel("일정 이름").fill("3일 여행");
   await dialog.getByLabel("종료일").fill(end);
   await dialog.getByRole("button", { name: "저장", exact: true }).click();
@@ -56,12 +62,34 @@ test("a multi-day event is added from the calendar and spans its days", async ({
   const saved = (await (await request.get(`${fixture}/__test/data`)).json()).events;
   expect(saved).toHaveLength(1);
   expect(saved[0]).toMatchObject({ title: "3일 여행", event_date: start, end_date: end });
-  // The month grid shows whole weeks, so all three days are visible.
-  await expect(calendar.locator(".month-item.event", { hasText: "3일 여행" })).toHaveCount(3);
+  const bar = calendar.locator(".month-grid").getByText("3일 여행");
+  await expect(bar).toHaveCount(1);
+  const firstDay = calendar.locator(`.month-day[aria-label^="${start}"]`);
+  if (info.project.name === "desktop") {
+    const cell = (await firstDay.boundingBox())!;
+    const bounds = (await bar.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(cell.x);
+    expect(bounds.width).toBeGreaterThan(cell.width * 2.8);
+    expect(bounds.width).toBeLessThan(cell.width * 3);
+  }
+  await firstDay.click();
 
   await calendar.locator(".calendar-detail-item", { hasText: "3일 여행" }).click();
   await expect(page.getByRole("dialog").getByLabel("종료일")).toHaveValue(end);
   page.once("dialog", (confirm) => confirm.accept());
   await page.getByRole("dialog").getByRole("button", { name: "삭제", exact: true }).click();
-  await expect(calendar.locator(".month-item.event", { hasText: "3일 여행" })).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
+});
+
+test("multi-day events get one span per week row and never overlap", async ({}, info) => {
+  test.skip(info.project.name !== "desktop", "Pure function: one run is enough.");
+  const event = (id: string, date: string, endDate?: string): CalendarEvent => ({ id, title: id, date, endDate, startTime: "", endTime: "", category: "일정" });
+  const week = (first: number) => Array.from({ length: 7 }, (_, index) => `2026-12-${String(first + index).padStart(2, "0")}`);
+  const events = [event("trip", "2026-12-11", "2026-12-14"), event("camp", "2026-12-10", "2026-12-11"), event("single", "2026-12-08")];
+  const place = (first: number) => layoutSpans(events, week(first)).map(({ event: { id }, start, end, lane, continuesBefore, continuesAfter }) => ({ id, start, end, lane, continuesBefore, continuesAfter }));
+  expect(place(6)).toEqual([
+    { id: "camp", start: 4, end: 5, lane: 0, continuesBefore: false, continuesAfter: false },
+    { id: "trip", start: 5, end: 6, lane: 1, continuesBefore: false, continuesAfter: true },
+  ]);
+  expect(place(13)).toEqual([{ id: "trip", start: 0, end: 1, lane: 0, continuesBefore: true, continuesAfter: false }]);
 });

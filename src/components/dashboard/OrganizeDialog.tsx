@@ -1,82 +1,47 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Modal } from "@/components/common/Modal";
-import { ORGANIZE_MAX_LENGTH, type OrganizedItem, type OrganizeResponse, type OrganizeSource } from "@/lib/organize";
+import type { OrganizedItem, OrganizeResponse } from "@/lib/organize";
 
-export interface DraftItem extends OrganizedItem {
+interface DraftItem extends OrganizedItem {
   key: string;
   include: boolean;
 }
 
 interface OrganizeDialogProps {
-  timeZone: string;
+  result: OrganizeResponse;
   onClose: () => void;
-  /** Saves the chosen items; resolves to an error message, or null when everything saved. */
-  onRegister: (items: DraftItem[]) => Promise<string | null>;
+  /** Saves the chosen items; resolves to an error and the items still to save, or null when everything saved. */
+  onRegister: (items: OrganizedItem[]) => Promise<{ error: string; failed: OrganizedItem[] } | null>;
 }
 
-const PLACEHOLDER = "예)\n1. 인스타 게시물 올리기\n2. 오사카 여행 1/3~1/5\n3. 컴활 1급 필기 12/30 오후 2시\n4. 내일까지 과제 제출";
+const toDrafts = (items: OrganizedItem[]): DraftItem[] => items.map((item, index) => ({ ...item, key: `${index}-${item.title}`, include: true }));
 
-export function OrganizeDialog({ timeZone, onClose, onRegister }: OrganizeDialogProps) {
-  const id = useId();
-  const [text, setText] = useState("");
-  const [items, setItems] = useState<DraftItem[] | null>(null);
-  const [source, setSource] = useState<OrganizeSource>("ai");
-  const [notice, setNotice] = useState("");
+/** Review step for organized text: fix or drop items before they are saved. */
+export function OrganizeDialog({ result: { items: found, source, notice }, onClose, onRegister }: OrganizeDialogProps) {
+  const [items, setItems] = useState(() => toDrafts(found));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const update = (key: string, patch: Partial<DraftItem>) => setItems((current) => current?.map((item) => item.key === key ? { ...item, ...patch } : item) ?? null);
-  const chosen = items?.filter((item) => item.include) ?? [];
+  const update = (key: string, patch: Partial<DraftItem>) => setItems((current) => current.map((item) => item.key === key ? { ...item, ...patch } : item));
+  const chosen = items.filter((item) => item.include);
   const missingDate = chosen.some((item) => item.kind === "event" && !item.date);
-
-  const organize = async () => {
-    if (!text.trim() || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const response = await fetch("/api/organize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, timeZone }),
-      });
-      const data = await response.json() as OrganizeResponse & { error?: string };
-      if (!response.ok) { setError(data.error ?? "정리하지 못했어요. 다시 시도해주세요."); return; }
-      if (data.items.length === 0) { setError("정리할 일정이나 할 일을 찾지 못했어요. 내용을 조금 더 붙여넣어 보세요."); return; }
-      setItems(data.items.map((item, index) => ({ ...item, key: `${index}-${item.title}`, include: true })));
-      setSource(data.source);
-      setNotice(data.notice ?? "");
-    } catch (requestError) {
-      console.error("Failed to organize pasted text", requestError);
-      setError("정리하지 못했어요. 네트워크를 확인하고 다시 시도해주세요.");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const register = async () => {
     if (!chosen.length || missingDate || busy) return;
     setBusy(true);
     setError("");
-    const message = await onRegister(chosen);
+    const problem = await onRegister(chosen);
     setBusy(false);
-    if (message) setError(message);
+    if (!problem) return;
+    setError(problem.error);
+    // Keep only what is left to save, so trying again cannot register anything twice.
+    setItems(toDrafts(problem.failed));
   };
 
-  return <Modal open title={items ? "정리 결과 확인" : "붙여넣어서 정리하기"} onClose={onClose}>
-    {!items ? <div className="form-grid">
-      <div className="field">
-        <label htmlFor={`${id}-text`}>문자 · 카톡 · 메모 내용</label>
-        <textarea id={`${id}-text`} className="input organize-input" rows={9} value={text} maxLength={ORGANIZE_MAX_LENGTH} placeholder={PLACEHOLDER} onChange={(event) => setText(event.target.value)} />
-        <small className="organize-hint">할 일 목록, 카톡, 안내문 그대로 붙여넣어도 돼요. 할 일·일정·메모로 나눠서 보여주고, 등록 전에 한 번 더 확인할 수 있어요. ({text.length.toLocaleString()} / {ORGANIZE_MAX_LENGTH.toLocaleString()}자)</small>
-      </div>
-      {error && <p className="field-error" role="alert">{error}</p>}
-      <div className="form-actions">
-        <button type="button" className="button" onClick={onClose}>취소</button>
-        <button type="button" className="button primary" disabled={!text.trim() || busy} onClick={organize}>{busy ? "정리 중…" : "정리하기"}</button>
-      </div>
-    </div> : <div className="form-grid">
+  return <Modal open title="정리 결과 확인" onClose={onClose}>
+    <div className="form-grid">
       <p className={`organize-source ${source}`}>{notice || `${source === "ai" ? "AI가" : "기본 규칙으로"} 정리했어요. 틀린 부분은 고친 뒤 등록하세요.`}</p>
       <ul className="organize-list" aria-label="정리된 항목">
         {items.map((item, index) => <li key={item.key} className={`organize-item${item.include ? "" : " excluded"}`}>
@@ -107,10 +72,9 @@ export function OrganizeDialog({ timeZone, onClose, onRegister }: OrganizeDialog
       </ul>
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="form-actions">
-        <button type="button" className="button form-delete" onClick={() => { setItems(null); setError(""); }}>다시 붙여넣기</button>
         <button type="button" className="button" onClick={onClose}>취소</button>
         <button type="button" className="button primary" disabled={!chosen.length || missingDate || busy} onClick={register}>{busy ? "등록 중…" : `${chosen.length}개 등록`}</button>
       </div>
-    </div>}
+    </div>
   </Modal>;
 }

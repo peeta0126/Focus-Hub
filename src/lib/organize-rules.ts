@@ -29,6 +29,15 @@ function resolveMonthDay(month: number, day: number, today: string): string | nu
   return thisYear < addDaysToDateString(today, -30) ? `${year + 1}-${pad(month)}-${pad(day)}` : thisYear;
 }
 
+/** A weekday on or after `from`, or in the named week (weeks start on Monday). */
+function resolveWeekday(week: string | undefined, weekday: string, from: string): string {
+  const target = WEEKDAYS.indexOf(weekday);
+  const current = weekdayOf(from);
+  if (!week) return addDaysToDateString(from, (target - current + 7) % 7);
+  const weeks = /다다음/.test(week) ? 2 : /다음|담/.test(week) ? 1 : 0;
+  return addDaysToDateString(from, weeks * 7 + ((target + 6) % 7) - ((current + 6) % 7));
+}
+
 function toTime(meridiem: string | undefined, hourText: string, minuteText: string | undefined, half: boolean): string | null {
   let hour = Number(hourText);
   const minute = half ? 30 : Number(minuteText ?? 0);
@@ -87,17 +96,14 @@ function extract(line: string, today: string): Extracted {
   if (!date) take(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/, (match) => { date = resolveMonthDay(Number(match[1]), Number(match[2]), today); });
   if (!date) take(/(?<![\d:])(\d{1,2})\s*[/.]\s*(\d{1,2})(?![\d:])/, (match) => { date = resolveMonthDay(Number(match[1]), Number(match[2]), today); });
   if (!date) take(/오늘|내일|모레|글피/, (match) => { date = addDaysToDateString(today, RELATIVE_DAYS[match[0]]); });
-  if (!date) take(/(이번\s*주|다다음\s*주|다음\s*주|담주)?\s*([일월화수목금토])요일/, (match) => {
-    const target = WEEKDAYS.indexOf(match[2]);
-    const current = weekdayOf(today);
-    if (!match[1]) {
-      date = addDaysToDateString(today, (target - current + 7) % 7);
-      return;
-    }
-    const weeks = /다다음/.test(match[1]) ? 2 : /다음|담/.test(match[1]) ? 1 : 0;
-    // Weeks start on Monday.
-    date = addDaysToDateString(today, weeks * 7 + ((target + 6) % 7) - ((current + 6) % 7));
+  // "이번 주 금요일부터 일요일까지": without its own week, the last day is the next such weekday.
+  if (!date) take(/(이번\s*주|다다음\s*주|다음\s*주|담주)?\s*([일월화수목금토])요일\s*(?:부터|~|〜|–|-)\s*(이번\s*주|다다음\s*주|다음\s*주|담주)?\s*([일월화수목금토])요일\s*(?:까지)?/, (match) => {
+    const first = resolveWeekday(match[1], match[2], today);
+    const last = match[3] ? resolveWeekday(match[3], match[4], today) : resolveWeekday(undefined, match[4], first);
+    date = first;
+    if (last > first) endDate = last;
   });
+  if (!date) take(/(이번\s*주|다다음\s*주|다음\s*주|담주)?\s*([일월화수목금토])요일/, (match) => { date = resolveWeekday(match[1], match[2], today); });
 
   const times: string[] = [];
   let firstMeridiem: string | undefined;

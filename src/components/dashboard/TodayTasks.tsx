@@ -17,17 +17,14 @@ interface TodayTasksProps {
   onQuickAdd: (title: string) => Promise<boolean>;
   onOpen: (task: Task) => void;
   onDelete: (task: Task) => void;
-  onCreate: () => void;
-  /** Opens the paste organizer (text or KakaoTalk message → tasks and events). */
-  onOrganize: () => void;
-}
+  onCreate: () => void;}
 
 function taskMeta(task: Task) {
   const time = task.dueTime ? ` ${task.dueTime.slice(0, 5)}` : "";
   return `${task.category} · ${task.dueDate}${time}`;
 }
 
-export function TodayTasks({ tasks, onToggle, onQuickAdd, onOpen, onDelete, onCreate, onOrganize }: TodayTasksProps) {
+export function TodayTasks({ tasks, onToggle, onQuickAdd, onOpen, onDelete, onCreate }: TodayTasksProps) {
   const [filter, setFilter] = useState("전체");
   const [title, setTitle] = useState("");
   const [adding, setAdding] = useState(false);
@@ -79,10 +76,7 @@ export function TodayTasks({ tasks, onToggle, onQuickAdd, onOpen, onDelete, onCr
   return <section className="card card-pad tasks-card">
     <div className="card-header">
       <div><h2 className="card-title">할 일</h2><span className="card-meta">미완료 {remaining}개</span></div>
-      <div className="card-actions">
-        <button type="button" className="card-action organize-trigger" onClick={onOrganize}>붙여넣어 정리</button>
-        <button type="button" className="card-action" onClick={onCreate}>+ 자세히 추가</button>
-      </div>
+      <button type="button" className="card-action" onClick={onCreate}>+ 자세히 추가</button>
     </div>
     <form className="task-quick-add" onSubmit={submit}>
       <input className="input" value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} placeholder="할 일을 입력하고 Enter" aria-label="새 할 일 제목" />

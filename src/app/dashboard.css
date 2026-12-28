@@ -10,7 +10,7 @@
 .daily-stat > span:last-child { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .dashboard-grid { display: grid; gap: 20px; align-items: start; }
 .dashboard-row { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); grid-template-rows: auto; gap: 20px; align-items: stretch; }
-.dashboard-row-planning { grid-template-areas: "tasks tasks tasks tasks tasks calendar calendar calendar calendar calendar calendar calendar"; }
+.dashboard-row-planning { grid-template-areas: "input input input input input input input input input input input input" "tasks tasks tasks tasks tasks calendar calendar calendar calendar calendar calendar calendar"; }
 .dashboard-row-focus { grid-template-areas: "daily daily daily daily habits habits habits habits goals goals goals goals"; }
 .dashboard-row-summary { grid-template-areas: "projects projects projects projects projects projects notes notes notes notes notes notes"; }
 /* Only the reference card contributes to each desktop row's intrinsic height. */
@@ -93,7 +93,7 @@
 .event-block.cat-학습 { border-color: var(--purple); }
 .calendar-task { border-color: var(--warning); }
 .calendar-task.done strong { text-decoration: line-through; }
-.month-weekdays, .month-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); }
+.month-weekdays { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); }
 .month-weekdays span { display: grid; place-items: center; min-height: 30px; font-size: 10px; color: var(--muted); }
 .month-grid { border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
 .month-day { min-height: 76px; min-width: 0; text-align: left; padding: 6px; border: 0; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); background: transparent; color: var(--subtext); }
@@ -120,11 +120,25 @@
 /* Event blocks are buttons that open the editor. */
 button.event-block { display: block; width: 100%; text-align: left; color: inherit; border-top: 0; border-right: 0; border-bottom: 0; cursor: pointer; }
 button.event-block:hover { filter: brightness(1.15); }
-/* Multi-day events read as one bar across their days. */
-.event-block.span-start, .month-item.span-start { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: -5px; }
-.event-block.span-mid, .month-item.span-mid { border-radius: 0; margin-inline: -5px; }
-.event-block.span-end, .month-item.span-end { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -5px; }
-.event-block.span-mid, .event-block.span-end { border-left-color: transparent; }
+/* Multi-day events are one bar laid over the week row; days below only reserve the space. */
+.month-week, .week-grid { position: relative; }
+.month-week { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); }
+.month-day { display: flex; flex-direction: column; justify-content: flex-start; }
+.month-day-number { line-height: 16px; }
+.month-item { height: 18px; line-height: 14px; }
+.month-bar-space { height: calc(var(--lanes) * 20px - 2px); }
+.month-bar, button.week-bar { position: absolute; left: calc(var(--start) * 100% / 7 + 4px); width: calc(var(--days) * 100% / 7 - 9px); }
+.month-bar { top: calc(26px + var(--lane) * 20px); padding-inline: 6px; color: var(--subtext); pointer-events: none; }
+.month-bar.outside { opacity: .5; }
+.week-grid .day-head { height: 66px; }
+.week-bar-space { height: calc(var(--lanes) * 54px - 6px); }
+button.week-bar { top: calc(74px + var(--lane) * 54px); height: 48px; padding-block: 4px; overflow: hidden; }
+/* An opaque base keeps the day dividers from showing through the tint. */
+button.week-bar { background-color: var(--surface); background-image: linear-gradient(var(--week-tint), var(--week-tint)); --week-tint: color-mix(in srgb, var(--secondary) 12%, transparent); }
+button.week-bar.cat-개인 { --week-tint: var(--accent-soft); }
+button.week-bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.continues-before { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.continues-after { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .month-more { display: block; font-size: 10px; color: var(--muted); padding-left: 3px; }
 /* Dashboard task card: inline add, editable rows. */
 .card-action { min-height: 36px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--subtext); font-size: 13px; font-weight: 600; white-space: nowrap; }
@@ -154,8 +168,14 @@ button.task-main:hover strong { color: var(--accent); }
 .task-group-items .task-row:last-child { border-bottom: 0; }
 /* Paste organizer: text or KakaoTalk message → tasks and events. */
 .card-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.organize-trigger { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
-.organize-input { min-height: 200px; resize: vertical; line-height: 1.6; }
+.smart-input { grid-area: input; width: 100%; min-width: 0; }
+.smart-input-box { display: flex; align-items: flex-end; gap: 8px; padding: 7px 7px 7px 22px; border: 1px solid var(--border); border-radius: 30px; background: var(--surface); box-shadow: 0 4px 18px #0000000d; }
+.smart-input-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.smart-input textarea { flex: 1; min-width: 0; max-height: 220px; padding: 10px 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 16px; line-height: 24px; resize: none; }
+.smart-input textarea::placeholder { color: var(--muted); }
+.smart-input button { flex: none; min-width: 72px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 650; }
+.smart-input button:disabled { background: var(--surface-secondary); color: var(--muted); cursor: default; }
+.smart-input .field-error { margin: 8px 22px 0; }
 .organize-hint { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .organize-source { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: 13px; line-height: 1.5; }
 .organize-source.rules { background: color-mix(in srgb, var(--warning) 14%, transparent); }
@@ -209,7 +229,7 @@ button.task-main:hover strong { color: var(--accent); }
 .recent-list strong { font-size: 14px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-list div span { font-size: 12px; color: var(--muted); }
 @media (max-width: 1279px) and (min-width: 768px) {
-  .dashboard-grid { grid-template-columns: repeat(12,minmax(0,1fr)); grid-template-areas: "tasks tasks tasks tasks tasks tasks daily daily daily daily daily daily" "calendar calendar calendar calendar calendar calendar calendar calendar calendar calendar calendar calendar" "habits habits habits habits habits habits goals goals goals goals goals goals" "projects projects projects projects projects projects notes notes notes notes notes notes"; }
+  .dashboard-grid { grid-template-columns: repeat(12,minmax(0,1fr)); grid-template-areas: "input input input input input input input input input input input input" "tasks tasks tasks tasks tasks tasks daily daily daily daily daily daily" "calendar calendar calendar calendar calendar calendar calendar calendar calendar calendar calendar calendar" "habits habits habits habits habits habits goals goals goals goals goals goals" "projects projects projects projects projects projects notes notes notes notes notes notes"; }
   .dashboard-row { display: contents; }
   .daily-stat { padding: 14px 16px; }
   .daily-stat > span:last-child { font-size: 22px; }
@@ -227,6 +247,8 @@ button.task-main:hover strong { color: var(--accent); }
   .dashboard-grid { display: flex; flex-direction: column; gap: 16px; }
   .dashboard-row { display: contents; }
   .dashboard-row > .card { width: 100%; }
+  .smart-input { order: -1; }
+  .smart-input-box { padding-left: 16px; }
   .tasks-card { order: 0; min-height: 0; }
   .weekly-card { order: 1; min-height: 0; }
   .today-habits { order: 2; }
@@ -256,7 +278,9 @@ button.task-main:hover strong { color: var(--accent); }
   .week-grid { min-height: 64px; }
   .day-head { min-height: 64px; padding: 0; }
   .day-events { display: none; }
-  .day-column:has(.event-block) .day-head::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+  .month-bar, button.week-bar { display: none; }
+  .month-day { justify-content: center; }
+  .day-column:has(.event-block, .week-bar-space) .day-head::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
   .day-column { padding-inline: 1px; }
   .calendar-detail-list { grid-template-columns: 1fr; }
   .month-day { min-height: 48px; text-align: center; padding: 4px; }

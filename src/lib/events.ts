@@ -54,6 +54,38 @@ export function eventCoversDate(event: Pick<CalendarEvent, "date" | "endDate">, 
   return event.date <= date && date <= eventLastDate(event);
 }
 
+export interface EventSpan {
+  event: CalendarEvent;
+  /** First and last column in the row, both inclusive. */
+  start: number;
+  end: number;
+  /** Vertical slot, so overlapping events never share a line. */
+  lane: number;
+  /** The event began before, or goes on after, this row. */
+  continuesBefore: boolean;
+  continuesAfter: boolean;
+}
+
+/** Lays out multi-day events as one bar each over a row of consecutive dates (a calendar week). */
+export function layoutSpans(events: CalendarEvent[], dates: string[]): EventSpan[] {
+  const first = dates[0];
+  const last = dates[dates.length - 1];
+  const laneEnds: number[] = [];
+  return events
+    .filter((event) => event.endDate && event.date <= last && eventLastDate(event) >= first)
+    .sort((a, b) => a.date.localeCompare(b.date) || eventLastDate(b).localeCompare(eventLastDate(a)))
+    .map((event) => {
+      const continuesBefore = event.date < first;
+      const continuesAfter = eventLastDate(event) > last;
+      const start = continuesBefore ? 0 : dates.indexOf(event.date);
+      const end = continuesAfter ? dates.length - 1 : dates.indexOf(eventLastDate(event));
+      const free = laneEnds.findIndex((laneEnd) => laneEnd < start);
+      const lane = free === -1 ? laneEnds.length : free;
+      laneEnds[lane] = end;
+      return { event, start, end, lane, continuesBefore, continuesAfter };
+    });
+}
+
 /** True when the database predates the end_date column (PostgREST/Postgres "undefined column"). */
 export function isMissingEndDateError(error: { code?: string; message?: string } | null | undefined): boolean {
   if (!error) return false;
@@ -79,11 +111,11 @@ export async function fetchEventsOverlapping(supabase: SupabaseClient, userId: s
  * Inserts a new event, or updates `eventId`. On a database without the end_date column,
  * single-day events still save. Returns a user-facing error, or null on success.
  */
-export async function writeEvent(supabase: SupabaseClient, userId: string, input: EventInput, eventId?: string): Promise<string | null> {
+export async function writeEvent(supabase: SupabaseClient, userId: string, input: EventInput, eventId?: string, newId = createUuid()): Promise<string | null> {
   const row = toEventRow(input, userId);
   const write = (values: Partial<typeof row>) => eventId
     ? supabase.from("events").update(values).eq("id", eventId).eq("user_id", userId)
-    : supabase.from("events").insert({ id: createUuid(), ...values });
+    : supabase.from("events").insert({ id: newId, ...values });
   let { error } = await write(row);
   if (error && isMissingEndDateError(error)) {
     if (row.end_date) return MISSING_END_DATE_MESSAGE;
