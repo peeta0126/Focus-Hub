@@ -11,7 +11,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { addDaysToDateString, DEFAULT_TIME_ZONE, formatKoreanDateLabel, getGreeting, getLocalDateString, getWeekDateStrings, isDueWithinHours } from "@/lib/date";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import type { CalendarEvent, DailyGoal, Goal, Habit, Note, Priority, Project, ProjectStatus, Task, TaskStatus } from "@/lib/types";
 import { redirect } from "next/navigation";
 import "./dashboard.css";
@@ -37,7 +37,7 @@ export default async function DashboardPage() {
   const supabase = await measureHomeStep("create-client", () => createClient());
 
   if (supabase) {
-    const { data: { user }, error: authError } = await measureHomeStep("auth", () => supabase.auth.getUser());
+    const { user, error: authError } = await measureHomeStep("auth", () => getSignedInUser(supabase));
     if (!user) {
       if (authError && authError.name !== "AuthSessionMissingError") {
         console.error("Failed to read dashboard user", authError);

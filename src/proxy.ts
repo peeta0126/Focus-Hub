@@ -20,14 +20,16 @@ export async function proxy(request: NextRequest) {
   });
 
   const authStartedAt = performance.now();
-  const { data: { user } } = await supabase.auth.getUser();
+  // Refreshes an expired session, then verifies the token's signature here instead of asking the Auth server every time.
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = Boolean(data?.claims.sub);
   if (request.nextUrl.pathname === "/") {
     console.info(`[home-performance] proxy-auth: ${(performance.now() - authStartedAt).toFixed(1)} ms`);
   }
   const pathname = request.nextUrl.pathname;
   let destination: string | null = null;
-  if (!user && !PUBLIC_AUTH_PATHS.includes(pathname)) destination = pathname === "/reset-password" ? "/forgot-password?error=session" : "/login";
-  if (user && (pathname === "/login" || pathname === "/signup")) destination = "/";
+  if (!signedIn && !PUBLIC_AUTH_PATHS.includes(pathname)) destination = pathname === "/reset-password" ? "/forgot-password?error=session" : "/login";
+  if (signedIn && (pathname === "/login" || pathname === "/signup")) destination = "/";
   if (destination) {
     const redirect = NextResponse.redirect(new URL(destination, request.url));
     // Preserve refreshed or cleared session cookies on redirects as well.

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { ProjectDetail, type ProjectDetailRow, type ProjectTaskRow } from "@/components/projects/ProjectDetail";
 import { isUuid } from "@/lib/date";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import "../../collection.css";
 import "../projects.css";
 
@@ -11,7 +11,7 @@ export default async function ProjectDetailPage({ params }: PageProps<"/projects
 
   const supabase = await createClient();
   if (!supabase) throw new Error("Supabase is not configured");
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  const { user, error: authError } = await getSignedInUser(supabase);
   if (authError || !user) notFound();
 
   const [projectResult, tasksResult] = await Promise.all([

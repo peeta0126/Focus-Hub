@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { ProjectManager, type ProjectWithTasks } from "@/components/projects/ProjectManager";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import "../collection.css";
 import "./projects.css";
 
@@ -8,7 +8,7 @@ export default async function ProjectsPage() {
   const supabase = await createClient();
   if (!supabase) throw new Error("Supabase is not configured");
 
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  const { user, error: authError } = await getSignedInUser(supabase);
   if (authError || !user) redirect("/login");
 
   const { data, error } = await supabase

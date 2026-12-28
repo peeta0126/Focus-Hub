@@ -133,3 +133,33 @@ test("provider rate limits and network failures leave the form usable", async ({
   await expect(page.locator("form").getByRole("alert")).toContainText(/연결|네트워크/);
   await expect(page.getByRole("button", { name: "회원가입", exact: true })).toBeEnabled();
 });
+
+test("pages verify the token without asking the Auth server and reject a forged one", async ({ page, request }) => {
+  const account = await (await request.post(`${fixture}/auth/v1/signup`, { data: { email, password } })).json();
+  await request.post(`${fixture}/auth/v1/verify`, { data: { token_hash: account.id, type: "signup" } });
+  await login(page);
+
+  // page.request sends the session cookies but runs no browser code, so only server-side lookups are counted.
+  const lookups = async () => (await (await request.get(`${fixture}/__test/user-lookups`)).json()).count;
+  await page.goto("/more");
+  await page.waitForLoadState("networkidle");
+  const before = await lookups();
+  for (const path of ["/", "/projects"]) {
+    const response = await page.request.get(path);
+    expect(response.ok()).toBeTruthy();
+    expect(new URL(response.url()).pathname).toBe(path);
+  }
+  expect(await lookups()).toBe(before);
+
+  // Same token with another user id inside: the signature no longer matches.
+  const cookies = await page.context().cookies();
+  const cookie = cookies.find((item) => item.name.endsWith("-auth-token"))!;
+  const session = JSON.parse(Buffer.from(cookie.value.replace("base64-", ""), "base64url").toString());
+  const [header, payload, signature] = session.access_token.split(".");
+  const claims = { ...JSON.parse(Buffer.from(payload, "base64url").toString()), sub: "00000000-0000-4000-8000-000000000000" };
+  session.access_token = [header, Buffer.from(JSON.stringify(claims)).toString("base64url"), signature].join(".");
+  await page.context().addCookies([{ ...cookie, value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}` }]);
+  for (const path of ["/", "/projects"]) {
+    expect(new URL((await page.request.get(path)).url()).pathname).toBe("/login");
+  }
+});

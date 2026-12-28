@@ -1,9 +1,10 @@
 // Isolated Auth/PostgREST protocol fixture. Never connects to the real project.
 import { createServer } from "node:http";
-import { randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 
 const users = new Map();
 const sessions = new Map();
+let userLookups = 0;
 const tables = Object.fromEntries(["notes", "tasks", "events", "projects", "goals", "daily_goals", "habits", "habit_records", "journal_entries", "cs_study_logs", "resources", "settings"].map((name) => [name, []]));
 function defaults(table) {
   const common = { id: randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), description: "" };
@@ -16,9 +17,14 @@ function defaults(table) {
   };
   return { ...common, ...values[table] };
 }
+// Signed like the real project (ES256 + JWKS) so the app's local token verification is what gets tested.
+const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const jwk = { ...publicKey.export({ format: "jwk" }), alg: "ES256", use: "sig", key_ops: ["verify"], kid: randomUUID() };
+const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
 function session(user) {
-  const payload = { sub: user.id, email: user.email, role: "authenticated", aud: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 };
-  const token = `${Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url")}.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.test-signature`;
+  const payload = { sub: user.id, email: user.email, user_metadata: user.user_metadata, session_id: randomUUID(), role: "authenticated", aud: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 };
+  const unsigned = `${encode({ alg: "ES256", typ: "JWT", kid: jwk.kid })}.${encode(payload)}`;
+  const token = `${unsigned}.${sign("sha256", Buffer.from(unsigned), { key: privateKey, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
   sessions.set(token, user);
   return { access_token: token, refresh_token: randomUUID(), token_type: "bearer", expires_in: 3600, user };
 }
@@ -35,8 +41,10 @@ createServer(async (req, res) => {
   const body = raw ? JSON.parse(raw) : {};
   const user = sessions.get(req.headers.authorization?.replace("Bearer ", ""));
   const fail = (code, msg, status = 400) => send(status, { code, error_code: code, msg });
+  if (url.pathname === "/auth/v1/.well-known/jwks.json") return send(200, { keys: [jwk] });
   if (url.pathname === "/health") return send(200, { ok: true });
   if (url.pathname === "/__test/reset") { users.clear(); sessions.clear(); Object.values(tables).forEach((rows) => { rows.length = 0; }); return send(200, {}); }
+  if (url.pathname === "/__test/user-lookups") return send(200, { count: userLookups });
   if (url.pathname === "/__test/data") return send(200, tables);
   if (url.pathname === "/__test/mail") {
     const account = users.get(url.searchParams.get("email"));
@@ -62,6 +70,7 @@ createServer(async (req, res) => {
     return send(200, session(account));
   }
   if (url.pathname === "/auth/v1/user") {
+    userLookups++;
     if (!user) return fail("bad_jwt", "Unauthorized", 401);
     if (req.method === "PUT") user.password = body.password;
     return send(200, user);
