@@ -60,6 +60,46 @@ test("a plain sentence is registered right away and can be undone", async ({ pag
   expect(await events()).toHaveLength(0);
 });
 
+test("web search is off by default, always reviewed, and off again after registering", async ({ page, request }) => {
+  await request.post(`${fixture}/__test/reset`);
+  await request.post(`${fixture}/auth/v1/signup`, { data: { email: "search@example.test", password: "Test-password-123!" } });
+  const mail = await (await request.get(`${fixture}/__test/mail?email=search@example.test`)).json();
+  await page.goto(`/auth/confirm?type=signup&token_hash=${mail.token_hash}`);
+  await expect(page).toHaveURL("/");
+  // Stands in for the AI answers; tests never call OpenAI.
+  const sent: boolean[] = [];
+  let found = false;
+  await page.route("**/api/organize", (route) => {
+    sent.push(route.request().postDataJSON().search);
+    return route.fulfill({ json: { source: "search", notice: found ? "인터넷에서 찾은 내용이에요." : "2027년 일정이 아직 공지되지 않았어요.", items: found ? [
+      { kind: "event", title: "AICE 접수", group: "", suggested: false, date: "2027-02-01", endDate: "2027-02-12", startTime: null, endTime: null, category: "시험", priority: "medium", memo: "출처: https://example.com/schedule" },
+    ] : [] } });
+  });
+
+  const input = page.getByLabel("일정이나 할 일을 편하게 적기");
+  const toggle = page.getByRole("button", { name: "인터넷 검색" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await input.fill("aice 신청기간 찾아서 등록해줘");
+  await input.press("Enter");
+  // Nothing found: say so, keep the text, save nothing.
+  await expect(page.getByText("2027년 일정이 아직 공지되지 않았어요.")).toBeVisible();
+  await expect(input).toHaveValue("aice 신청기간 찾아서 등록해줘");
+
+  found = true;
+  await page.getByRole("button", { name: "찾기", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("link", { name: /출처 열기/ })).toHaveAttribute("href", "https://example.com/schedule");
+  const events = async () => (await (await request.get(`${fixture}/__test/data`)).json()).events;
+  expect(await events()).toHaveLength(0);
+  await dialog.getByRole("button", { name: "1개 등록" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await events()).toMatchObject([{ title: "AICE 접수", event_date: "2027-02-01", end_date: "2027-02-12", description: "출처: https://example.com/schedule" }]);
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  expect(sent).toEqual([true, true]);
+});
+
 test("rule-based organizer keeps sub-items under their heading", async ({}, info) => {
   test.skip(info.project.name !== "desktop", "Pure function: one run is enough.");
   const items = parseWithRules([

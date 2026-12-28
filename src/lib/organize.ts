@@ -44,7 +44,8 @@ export const organizedItemSchema = z.object({
 export const organizeResultSchema = z.object({ items: z.array(organizedItemSchema).max(60) });
 
 export type OrganizedItem = z.infer<typeof organizedItemSchema>;
-export type OrganizeSource = "ai" | "rules";
+/** "search": the dates came from the web, so they are always reviewed before saving. */
+export type OrganizeSource = "ai" | "rules" | "search";
 
 export interface OrganizeResponse {
   items: OrganizedItem[];

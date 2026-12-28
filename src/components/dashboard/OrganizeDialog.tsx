@@ -18,6 +18,8 @@ interface OrganizeDialogProps {
 
 const toDrafts = (items: OrganizedItem[]): DraftItem[] => items.map((item, index) => ({ ...item, key: `${index}-${item.title}`, include: true }));
 
+const memoLink = (memo: string) => memo.match(/https?:\/\/\S+/)?.[0];
+
 /** Review step for organized text: fix or drop items before they are saved. */
 export function OrganizeDialog({ result: { items: found, source, notice }, onClose, onRegister }: OrganizeDialogProps) {
   const [items, setItems] = useState(() => toDrafts(found));
@@ -65,6 +67,7 @@ export function OrganizeDialog({ result: { items: found, source, notice }, onClo
             {item.kind === "event" && <label>종료 시간<input type="time" className="input" value={item.endTime ?? ""} onChange={(event) => update(item.key, { endTime: event.target.value || null })} /></label>}
           </div>}
           <label className="organize-memo">{item.kind === "note" ? "메모 내용" : "메모 (선택)"}<textarea className="input" rows={item.kind === "note" ? 5 : 2} value={item.memo} onChange={(event) => update(item.key, { memo: event.target.value })} /></label>
+          {memoLink(item.memo) && <a className="organize-link" href={memoLink(item.memo)} target="_blank" rel="noopener noreferrer">{source === "search" ? "출처 열기" : "링크 열기"} ↗</a>}
           {item.include && item.kind === "event" && !item.date && <small className="field-error">일정은 시작일이 필요해요.</small>}
           {item.kind === "task" && !item.date && <small className="organize-hint">마감일이 없으면 오늘 할 일로 들어가요.</small>}
           {item.kind === "note" && <small className="organize-hint">노트에 저장돼요.</small>}

@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { DEFAULT_TIME_ZONE, getLocalDateString } from "@/lib/date";
 import { ORGANIZE_MAX_LENGTH, type OrganizeResponse } from "@/lib/organize";
-import { DEFAULT_ORGANIZE_MODEL, organizeWithAI } from "@/lib/organize-ai";
+import { DEFAULT_ORGANIZE_MODEL, organizeWithAI, searchWithAI } from "@/lib/organize-ai";
 import { parseWithRules } from "@/lib/organize-rules";
 import { createClient } from "@/lib/supabase/server";
+
+/** Seconds the host lets this route run; a web search takes far longer than plain sorting. */
+export const maxDuration = 60;
 
 function safeTimeZone(value: unknown) {
   if (typeof value !== "string") return DEFAULT_TIME_ZONE;
@@ -26,7 +29,7 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return fail("로그인이 필요해요.", 401);
 
-  let body: { text?: unknown; timeZone?: unknown };
+  let body: { text?: unknown; timeZone?: unknown; search?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -41,6 +44,18 @@ export async function POST(request: Request) {
   const withRules = (notice: string) => NextResponse.json({ items: parseWithRules(text, today), source: "rules", notice } satisfies OrganizeResponse);
 
   const apiKey = process.env.OPENAI_API_KEY;
+  if (body.search === true) {
+    // The free parser cannot look anything up, so a failed search is reported instead of replaced.
+    if (!apiKey) return fail("인터넷 검색은 AI 키가 있어야 쓸 수 있어요.", 503);
+    try {
+      const { items, message } = await searchWithAI(text, today, timeZone, apiKey, process.env.OPENAI_MODEL || DEFAULT_ORGANIZE_MODEL);
+      const notice = items.length ? `인터넷에서 찾은 내용이에요. 등록 전에 출처에서 날짜를 확인하세요. ${message}` : message || "조건에 맞는 일정을 찾지 못했어요.";
+      return NextResponse.json({ items, source: "search", notice: notice.trim() } satisfies OrganizeResponse);
+    } catch (error) {
+      console.error("AI search failed", error);
+      return fail("인터넷 검색에 실패했어요. 잠시 뒤 다시 시도해주세요.", 502);
+    }
+  }
   if (!apiKey) return withRules("AI 키가 설정되지 않아 기본 규칙으로 정리했어요. 내용을 확인해주세요.");
 
   try {

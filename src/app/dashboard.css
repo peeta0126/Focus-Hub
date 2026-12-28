@@ -173,9 +173,16 @@ button.task-main:hover strong { color: var(--accent); }
 .smart-input-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .smart-input textarea { flex: 1; min-width: 0; max-height: 220px; padding: 10px 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 16px; line-height: 24px; resize: none; }
 .smart-input textarea::placeholder { color: var(--muted); }
-.smart-input button { flex: none; min-width: 72px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 650; }
-.smart-input button:disabled { background: var(--surface-secondary); color: var(--muted); cursor: default; }
-.smart-input .field-error { margin: 8px 22px 0; }
+.smart-input button { flex: none; min-height: 44px; border: 0; border-radius: 22px; font-size: 14px; font-weight: 650; }
+.smart-submit { min-width: 72px; padding: 0 18px; background: var(--accent); color: var(--on-accent); }
+.smart-submit:disabled { background: var(--surface-secondary); color: var(--muted); cursor: default; }
+.smart-search { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; padding: 0 14px; background: transparent; color: var(--muted); }
+.smart-search svg { width: 18px; height: 18px; }
+.smart-search:hover { background: var(--surface-secondary); }
+.smart-search[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.smart-input .field-error, .smart-note { margin: 8px 22px 0; }
+.smart-note { color: var(--subtext); font-size: 13px; line-height: 1.6; }
+.organize-link { justify-self: start; color: var(--accent); font-size: 13px; font-weight: 600; }
 .organize-hint { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .organize-source { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: 13px; line-height: 1.5; }
 .organize-source.rules { background: color-mix(in srgb, var(--warning) 14%, transparent); }
@@ -248,7 +255,9 @@ button.task-main:hover strong { color: var(--accent); }
   .dashboard-row { display: contents; }
   .dashboard-row > .card { width: 100%; }
   .smart-input { order: -1; }
-  .smart-input-box { padding-left: 16px; }
+  .smart-input-box { gap: 4px; padding-left: 16px; }
+  .smart-search { padding: 0; }
+  .smart-search span { display: none; }
   .tasks-card { order: 0; min-height: 0; }
   .weekly-card { order: 1; min-height: 0; }
   .today-habits { order: 2; }
