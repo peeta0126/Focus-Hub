@@ -83,6 +83,8 @@ function getServerViewSnapshot(): CalendarView {
 
 interface WeeklyCalendarProps {
   events?: CalendarEvent[];
+  /** The next events after today, listed under today's own. */
+  upcoming?: CalendarEvent[];
   tasks?: Task[];
   timeZone?: string;
   /** Bump to refetch the visible range after a save elsewhere on the page. */
@@ -92,7 +94,7 @@ interface WeeklyCalendarProps {
   onOpenTask?: (task: Task) => void;
 }
 
-export function WeeklyCalendar({ events: initialEvents = [], tasks: initialTasks = [], timeZone, version = 0, onAddEvent, onOpenEvent, onOpenTask }: WeeklyCalendarProps) {
+export function WeeklyCalendar({ events: initialEvents = [], upcoming = [], tasks: initialTasks = [], timeZone, version = 0, onAddEvent, onOpenEvent, onOpenTask }: WeeklyCalendarProps) {
   const today = getLocalDateString(timeZone);
   const initialRange = getCalendarRange(today, "week");
   const cache = useRef(new Map<string, CalendarData>([[rangeKey("week", initialRange.start, initialRange.end), { events: initialEvents, tasks: initialTasks }]]));
@@ -290,6 +292,7 @@ export function WeeklyCalendar({ events: initialEvents = [], tasks: initialTasks
         {(foldTasks ? dayEvents : selectedItems.events).map((event) => <button type="button" key={`detail-event-${event.id}`} className="calendar-detail-item" onClick={() => openEvent(event)}><i className={`detail-marker ${event.sourceTaskId ? "task" : "event"}`} /><span><b>{event.title}</b><small>{eventTime(event)} · {event.sourceTaskId ? "할 일" : event.category}</small></span></button>)}
         {!foldTasks && selectedItems.tasks.map((task) => <button type="button" key={`detail-task-${task.id}`} className="calendar-detail-item" onClick={() => onOpenTask?.(task)}><i className="detail-marker task" /><span><b>{task.title}</b><small>{task.status === "done" ? "완료한 할 일" : `${task.dueTime?.slice(0, 5) || "시간 미정"} · 할 일`}</small></span></button>)}
         {dayTaskCount > DAY_TASK_FOLD && <button type="button" className="calendar-fold" aria-expanded={!foldTasks} onClick={() => setTasksOpenFor(foldTasks ? selectedDate : null)}>{foldTasks ? `할 일 ${dayTaskCount}개 보기` : "할 일 접기"}</button>}
+        {selectedDate === today && upcoming.map((event) => <button type="button" key={`upcoming-${event.id}`} className="calendar-detail-item upcoming" onClick={() => openEvent(event)}><i className="detail-marker event" /><span><b>{event.title}</b><small>{event.endDate ? eventTime(event) : `${shortDate(event.date)}${event.startTime ? ` ${event.startTime.slice(0, 5)}` : ""}`}</small></span></button>)}
         {!loading && selectedItems.events.length === 0 && selectedItems.tasks.length === 0 ? <p>이 날은 비어 있어요. 날짜를 두 번 누르거나 위 버튼으로 일정을 추가하세요.</p> : null}
       </div>
     </div>

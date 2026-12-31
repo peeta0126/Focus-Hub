@@ -12,19 +12,26 @@ const LOOSE_LIMIT = 8;
 
 interface TodayTasksProps {
   tasks: Task[];
+  today: string;
   onToggle: (task: Task) => void;
   /** Resolves to true when the task was saved, so the input can be cleared. */
   onQuickAdd: (title: string) => Promise<boolean>;
   onOpen: (task: Task) => void;
   onDelete: (task: Task) => void;
-  onCreate: () => void;}
-
-function taskMeta(task: Task) {
-  const time = task.dueTime ? ` ${task.dueTime.slice(0, 5)}` : "";
-  return `${task.category} · ${task.dueDate}${time}`;
+  onCreate: () => void;
 }
 
-export function TodayTasks({ tasks, onToggle, onQuickAdd, onOpen, onDelete, onCreate }: TodayTasksProps) {
+/** "오늘 18:00", "1월 4일까지" or "완료". */
+function dueLabel(task: Task, today: string) {
+  if (task.status === "done") return "완료";
+  if (!task.dueDate) return "";
+  const time = task.dueTime ? ` ${task.dueTime.slice(0, 5)}` : "";
+  if (task.dueDate === today) return `오늘${time}`;
+  const year = task.dueDate.slice(0, 4) === today.slice(0, 4) || Math.abs(Date.parse(task.dueDate) - Date.parse(today)) < 180 * 86_400_000 ? "" : `${task.dueDate.slice(0, 4)}년 `;
+  return `${year}${Number(task.dueDate.slice(5, 7))}월 ${Number(task.dueDate.slice(8))}일${time}까지`;
+}
+
+export function TodayTasks({ tasks, today, onToggle, onQuickAdd, onOpen, onDelete, onCreate }: TodayTasksProps) {
   const [filter, setFilter] = useState("전체");
   const [title, setTitle] = useState("");
   const [adding, setAdding] = useState(false);
@@ -55,7 +62,7 @@ export function TodayTasks({ tasks, onToggle, onQuickAdd, onOpen, onDelete, onCr
 
   const row = (task: Task, label = task.title) => <div key={task.id} className={`task-row ${task.status === "done" ? "done" : ""}`}>
     <button type="button" className="task-check" aria-pressed={task.status === "done"} aria-label={`${task.title} 완료 처리`} onClick={() => onToggle(task)}>{task.status === "done" ? "✓" : ""}</button>
-    <button type="button" className="task-main" onClick={() => onOpen(task)}><strong>{label}</strong><span>{taskMeta(task)}</span></button>
+    <button type="button" className="task-main" onClick={() => onOpen(task)}><strong>{label}</strong><span className="task-meta"><span className="task-category">{task.category} · </span><span className={task.status !== "done" && task.dueDate && task.dueDate < today ? "overdue" : undefined}>{dueLabel(task, today)}</span></span></button>
     <span className={`priority ${task.priority}`}>{PRIORITY_LABEL[task.priority]}</span>
     <div className="task-row-actions">
       <button type="button" className="row-icon" aria-label={`${task.title} 수정`} title="수정" onClick={() => onOpen(task)}>✎</button>

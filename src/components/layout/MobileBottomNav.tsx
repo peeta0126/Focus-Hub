@@ -27,6 +27,6 @@ export function MobileBottomNav() {
 
   return <nav className="mobile-nav" aria-label="모바일 메뉴">{items.map((item) => {
     const active = item.href === "/more" ? !items.filter((entry) => entry.href !== "/more").some((entry) => entry.href === "/" ? pathname === "/" : pathname.startsWith(entry.href)) : item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-    return <Link key={item.href} href={item.href} onClick={() => { if (item.href === "/") performance.mark("home-navigation-start"); }} aria-current={active ? "page" : undefined} className={active ? "active" : ""}><span className="mobile-nav-icon"><Icon name={item.icon} /></span><span>{item.label}</span></Link>;
+    return <Link key={item.href} href={item.href} onClick={() => { if (item.href === "/") performance.mark("home-navigation-start"); }} aria-current={active ? "page" : undefined} className={active ? "active" : ""}><span className="mobile-nav-icon" data-icon={item.icon}><Icon name={item.icon} /></span><span>{item.label}</span></Link>;
   })}</nav>;
 }

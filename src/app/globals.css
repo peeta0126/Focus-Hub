@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./themes.css";
 
 /* Primitive → semantic → compatibility tokens. All feature pages share these. */
 :root {

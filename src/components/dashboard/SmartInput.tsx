@@ -59,10 +59,12 @@ export function SmartInput({ timeZone, onOrganized }: SmartInputProps) {
   };
 
   return <form className="smart-input" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    <span className="mascot mascot-body" aria-hidden="true" />
     <div className="smart-input-box">
       <textarea ref={field} rows={1} value={text} maxLength={ORGANIZE_MAX_LENGTH} readOnly={busy} onChange={(event) => setText(event.target.value)} placeholder={search ? "검색할 일정 입력" : "정리할 내용 입력"} aria-label="일정이나 할 일을 편하게 적기" />
       <button type="button" className="smart-search" aria-label="인터넷 검색" aria-pressed={search} title={search ? "인터넷 검색 켜짐" : "인터넷 검색 꺼짐"} disabled={busy} onClick={() => setSearch((value) => !value)}><Icon name="search" /><span>인터넷 검색</span></button>
       <button type="submit" className="smart-submit" disabled={!text.trim() || busy}>{search ? (busy ? "찾는 중…" : "찾기") : busy ? "정리 중…" : "정리"}</button>
+      <span className="mascot mascot-paws" aria-hidden="true" />
     </div>
     {notFound && <p className="smart-note" role="status">{notFound}</p>}
     {error && <p className="field-error" role="alert">{error}</p>}

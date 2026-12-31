@@ -4,6 +4,7 @@ const fixture = "http://127.0.0.1:54329";
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 test.beforeEach(async ({ page, request }) => {
+  await page.route("https://fonts.googleapis.com/**", (route) => route.fulfill({ contentType: "text/css", body: "" }));
   await request.post(`${fixture}/__test/reset`);
   await request.post(`${fixture}/auth/v1/signup`, { data: { email: "design@example.test", password: "Test-password-123!" } });
   const mail = await (await request.get(`${fixture}/__test/mail?email=design@example.test`)).json();
@@ -94,8 +95,8 @@ test("task CRUD, calendar sync, keyboard dialog, reload persistence and deletion
   page.once("dialog", (prompt) => prompt.accept());
   await page.getByRole("button", { name: "수정한 작업 삭제" }).click();
   await expect(page.getByText("수정한 작업", { exact: true })).toHaveCount(0);
-  data = await (await request.get(`${fixture}/__test/data`)).json();
-  expect(data.tasks).toHaveLength(0);
+  // The row disappears before the server has deleted it.
+  await expect.poll(async () => { data = await (await request.get(`${fixture}/__test/data`)).json(); return data.tasks.length; }).toBe(0);
   expect(data.events).toHaveLength(0);
   await openTask(page);
   await dialog.getByRole("button", { name: "닫기" }).focus();

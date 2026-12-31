@@ -115,11 +115,12 @@ test("tablet and mobile keep their existing placement and content-sized cards", 
       const tasks = await page.locator(".tasks-card").boundingBox();
       const habits = await page.locator(".today-habits").boundingBox();
       const goals = await page.locator(".today-goals").boundingBox();
-      expect(calendar!.y).toBeGreaterThanOrEqual(tasks!.y + tasks!.height);
-      expect(habits!.y).toBeGreaterThanOrEqual(calendar!.y + calendar!.height);
+      // The default character theme puts the week first, then tasks and habits.
+      expect(tasks!.y).toBeGreaterThanOrEqual(calendar!.y + calendar!.height);
+      expect(habits!.y).toBeGreaterThanOrEqual(tasks!.y + tasks!.height);
       expect(goals!.y).toBeGreaterThanOrEqual(habits!.y + habits!.height);
       expect(tasks!.height).toBeLessThan(390);
-      // The calendar is a rounded card in line with the others, also on narrow phones.
+      // The calendar lines up with the others, also on narrow phones.
       expect([calendar!.x, calendar!.width]).toEqual([tasks!.x, tasks!.width]);
       expect(await page.locator(".weekly-card").evaluate((element) => getComputedStyle(element).borderRadius)).toBe(await page.locator(".tasks-card").evaluate((element) => getComputedStyle(element).borderRadius));
       await expect(page.locator(".notes-card")).toBeHidden();

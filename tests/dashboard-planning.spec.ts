@@ -14,7 +14,7 @@ test.beforeEach(async ({ page, request }) => {
   await expect(page).toHaveURL("/");
 });
 
-test("tasks are added, edited and deleted from the dashboard", async ({ page, request }) => {
+test("tasks are added, edited and deleted from the dashboard", async ({ page, request }, info) => {
   const tasks = page.locator(".tasks-card");
   await tasks.getByLabel("새 할 일 제목").fill("대시보드에서 추가");
   await tasks.getByLabel("새 할 일 제목").press("Enter");
@@ -26,7 +26,8 @@ test("tasks are added, edited and deleted from the dashboard", async ({ page, re
   await expect(toast).toContainText("할 일을 추가했어요");
   expect((await toast.boundingBox())!.height).toBeLessThan(100);
 
-  await tasks.getByRole("button", { name: "대시보드에서 추가 수정" }).click();
+  // Tapping a task opens it; phones have no separate edit and delete buttons.
+  await tasks.getByText("대시보드에서 추가").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("제목").fill("수정한 할 일");
   await dialog.getByLabel("우선순위").selectOption("high");
@@ -35,7 +36,10 @@ test("tasks are added, edited and deleted from the dashboard", async ({ page, re
   await expect(tasks.getByText("수정한 할 일")).toBeVisible();
 
   page.once("dialog", (confirm) => confirm.accept());
-  await tasks.getByRole("button", { name: "수정한 할 일 삭제" }).click();
+  if (info.project.name === "mobile") {
+    await tasks.getByText("수정한 할 일").click();
+    await dialog.getByRole("button", { name: "삭제", exact: true }).click();
+  } else await tasks.getByRole("button", { name: "수정한 할 일 삭제" }).click();
   await expect(tasks.getByText("수정한 할 일")).toHaveCount(0);
   const data = await (await request.get(`${fixture}/__test/data`)).json();
   expect(data.tasks).toHaveLength(0);
@@ -44,7 +48,7 @@ test("tasks are added, edited and deleted from the dashboard", async ({ page, re
 test("a multi-day event is added from the calendar and is drawn once across its days", async ({ page, request }, info) => {
   const calendar = page.locator(".weekly-card");
   await calendar.getByRole("button", { name: "월간", exact: true }).click();
-  await calendar.getByRole("button", { name: "일정 추가", exact: true }).click();
+  await calendar.getByRole("button", { name: "+ 이 날에 일정 추가" }).click();
   const dialog = page.getByRole("dialog");
   // Tuesday to Thursday of the week holding the 15th: always one row of the visible month.
   const [year, month] = (await dialog.getByLabel("시작일").inputValue()).split("-").map(Number);

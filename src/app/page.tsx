@@ -7,14 +7,19 @@ import { TodayHabits } from "@/components/dashboard/TodayHabits";
 import { WeatherInline } from "@/components/dashboard/WeatherCard";
 import { MobileDashboardOverview, TASK_PREVIEW_LIMIT } from "@/components/dashboard/MobileDashboardOverview";
 import { eventCoversDate, fetchEventsOverlapping } from "@/lib/events";
+import { summarizeDay } from "@/lib/daySummary";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { addDaysToDateString, DEFAULT_TIME_ZONE, formatKoreanDateLabel, getGreeting, getLocalDateString, getWeekDateStrings, isDueWithinHours } from "@/lib/date";
+import { addDaysToDateString, DEFAULT_TIME_ZONE, formatKoreanDateLabel, getLocalDateString, getWeekDateStrings, isDueWithinHours } from "@/lib/date";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import type { CalendarEvent, DailyGoal, Goal, Habit, Note, Priority, Project, ProjectStatus, Task, TaskStatus } from "@/lib/types";
 import { redirect } from "next/navigation";
 import "./dashboard.css";
+
+/** How far ahead, and how many, events are listed under today. */
+const UPCOMING_DAYS = 30;
+const UPCOMING_LIMIT = 2;
 
 async function measureHomeStep<T>(label: string, operation: () => PromiseLike<T>): Promise<T> {
   const startedAt = performance.now();
@@ -33,7 +38,6 @@ export default async function DashboardPage() {
   let urgentTasks: Task[] = [];
   let timeZone = DEFAULT_TIME_ZONE;
   let weatherLocation = "충주시";
-  let displayName = "오늘";
   const supabase = await measureHomeStep("create-client", () => createClient());
 
   if (supabase) {
@@ -46,7 +50,6 @@ export default async function DashboardPage() {
     }
     if (authError) console.error("Failed to read dashboard user", authError);
     if (user) {
-    displayName = String(user.user_metadata?.display_name ?? user.user_metadata?.full_name ?? user.email?.split("@")[0] ?? "오늘");
     const settingsResult = await measureHomeStep("settings", () => supabase.from("settings").select("timezone,weather_location").eq("user_id", user.id).maybeSingle());
     if (settingsResult.error) console.error("Failed to load dashboard settings", settingsResult.error);
     timeZone = settingsResult.data?.timezone || DEFAULT_TIME_ZONE;
@@ -64,7 +67,7 @@ export default async function DashboardPage() {
       measureHomeStep("habits", () => supabase.from("habits").select("*").eq("user_id", user.id).eq("active", true).limit(6)),
       measureHomeStep("habit-records", () => supabase.from("habit_records").select("habit_id,completed").eq("user_id", user.id).eq("date", today)),
       measureHomeStep("notes", () => supabase.from("notes").select("*").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(5)),
-      measureHomeStep("planner", () => fetchEventsOverlapping(supabase, user.id, week[0], week[6])),
+      measureHomeStep("planner", () => fetchEventsOverlapping(supabase, user.id, week[0], addDaysToDateString(today, UPCOMING_DAYS))),
     ]);
     for (const [name, result] of Object.entries({ tasksResult, calendarTasksResult, urgentTasksResult, dailyGoalsResult, projectsResult, goalsResult, habitsResult, recordsResult, notesResult, eventsResult })) {
       if (result.error) console.error(`Failed to load dashboard ${name}`, result.error);
@@ -93,20 +96,26 @@ export default async function DashboardPage() {
   console.info(`[home-performance] page-data-total: ${(performance.now() - pageStartedAt).toFixed(1)} ms`);
 
   const todayDate = getLocalDateString(timeZone);
-  const todayEventCount = dashboard.events.filter((event) => eventCoversDate(event, todayDate)).length;
+  const todayEvents = dashboard.events.filter((event) => eventCoversDate(event, todayDate));
+  const weekEnd = getWeekDateStrings(todayDate)[6];
+  const weekEvents = dashboard.events.filter((event) => event.date <= weekEnd);
+  const upcoming = dashboard.events.filter((event) => event.date > todayDate && !event.sourceTaskId).slice(0, UPCOMING_LIMIT);
+  const summary = summarizeDay(todayEvents.filter((event) => !event.sourceTaskId), dashboard.tasks.length, dashboard.tasks.length >= TASK_PREVIEW_LIMIT);
 
   return <main className="page-wrap dashboard-page">
     <div className="dashboard-intro">
       <div className="intro-copy">
-        <p className="intro-meta">{formatKoreanDateLabel(todayDate)}<Suspense fallback={null}><WeatherInline location={weatherLocation} /></Suspense></p>
-        <h1>{getGreeting(timeZone)}, <em>{displayName}</em>님</h1>
+        <h1>{formatKoreanDateLabel(todayDate)}</h1>
+        <p className="intro-summary">{summary.map((sentence) => <span key={sentence}>{sentence}</span>)}</p>
+        <p className="intro-meta"><Suspense fallback={null}><WeatherInline location={weatherLocation} /></Suspense></p>
       </div>
-      <Link className="button intro-action" href="/planner">일정 계획하기 <span aria-hidden="true">↗</span></Link>
+      <Link className="button intro-action" href="/planner">일정 계획하기</Link>
+      <Link className="intro-account" href="/settings" aria-label="내 계정과 설정" />
     </div>
-    <MobileDashboardOverview tasks={dashboard.tasks} goals={dailyGoals} habits={dashboard.habits} todayEventCount={todayEventCount} />
+    <MobileDashboardOverview tasks={dashboard.tasks} goals={dailyGoals} habits={dashboard.habits} todayEventCount={todayEvents.length} />
     <div className="dashboard-grid">
       <div className="dashboard-row dashboard-row-planning">
-        <DashboardPlanning initialTasks={dashboard.tasks} events={dashboard.events} calendarTasks={dashboard.calendarTasks} timeZone={timeZone} />
+        <DashboardPlanning initialTasks={dashboard.tasks} events={weekEvents} upcoming={upcoming} calendarTasks={dashboard.calendarTasks} timeZone={timeZone} />
       </div>
       <div className="dashboard-row dashboard-row-focus">
         <TodayGoals dailyGoals={dailyGoals} urgentTasks={urgentTasks} timeZone={timeZone} /><TodayHabits initial={dashboard.habits} timeZone={timeZone} /><GoalProgress goals={dashboard.goals} />

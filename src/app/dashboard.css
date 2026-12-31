@@ -1,7 +1,8 @@
 .dashboard-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding-block: 4px 24px; }
 .dashboard-intro h1 { margin: 0; font-size: clamp(24px, 2.1vw, 30px); line-height: 1.3; font-weight: 750; letter-spacing: -.035em; }
-.dashboard-intro h1 em { color: var(--accent); font-style: normal; }
-.dashboard-intro .intro-meta { color: var(--muted); margin: 0 0 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.dashboard-intro .intro-meta { min-height: 21px; color: var(--muted); margin: 2px 0 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.dashboard-intro .intro-summary { margin: 4px 0 0; color: var(--subtext); font-size: 15px; }
+.intro-summary span + span { margin-left: 6px; }
 .dashboard-overview { margin-bottom: 20px; }
 .daily-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
 .daily-stat { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 12px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }

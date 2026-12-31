@@ -58,12 +58,13 @@ async function getSession(): Promise<Session> {
 interface DashboardPlanningProps {
   initialTasks: Task[];
   events: CalendarEvent[];
+  upcoming: CalendarEvent[];
   calendarTasks: Task[];
   timeZone: string;
 }
 
 /** Owns the dashboard's task list and calendar so both stay in sync without leaving the page. */
-export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZone }: DashboardPlanningProps) {
+export function DashboardPlanning({ initialTasks, events, upcoming, calendarTasks, timeZone }: DashboardPlanningProps) {
   const today = getLocalDateString(timeZone);
   const [tasks, setTasks] = useState(initialTasks);
   const [taskEditor, setTaskEditor] = useState<TaskEditor | null>(null);
@@ -282,13 +283,16 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
     <SmartInput key={inputKey} timeZone={timeZone} onOrganized={handleOrganized} />
     <TodayTasks
       tasks={tasks}
+      today={today}
       onToggle={toggleTask}
       onQuickAdd={quickAddTask}
       onOpen={(task) => setTaskEditor({ task, defaultDate: today })}
       onDelete={removeTask}
-      onCreate={() => setTaskEditor({ task: null, defaultDate: today })}    />
+      onCreate={() => setTaskEditor({ task: null, defaultDate: today })}
+    />
     <WeeklyCalendar
       events={events}
+      upcoming={upcoming}
       tasks={calendarTasks}
       timeZone={timeZone}
       version={calendarVersion}

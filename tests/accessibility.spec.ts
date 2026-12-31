@@ -6,6 +6,7 @@ test("quick add retains failed input, supports a short viewport, and token text 
   await request.post(`${fixture}/__test/reset`);
   const account = await (await request.post(`${fixture}/auth/v1/signup`, { data: { email: "accessibility@example.test", password: "Test-password-123!" } })).json();
   await page.goto(`/auth/confirm?type=signup&token_hash=${account.id}`);
+  await page.goto("/settings"); // The phone dashboard itself has no quick-add button.
   const trigger = page.getByRole("button", { name: "빠른 추가", exact: true }).filter({ visible: true }).first();
   await trigger.click();
   const dialog = page.getByRole("dialog");
@@ -24,7 +25,7 @@ test("quick add retains failed input, supports a short viewport, and token text 
   await dialog.getByRole("button", { name: "저장", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await page.goto("/settings");
-  for (const theme of ["다크", "라이트"]) {
+  for (const theme of ["구름", "토끼", "개구리", "다크", "라이트"]) {
     await page.getByRole("button", { name: theme, exact: true }).click();
     const ratios = await page.evaluate(() => {
       const css = getComputedStyle(document.documentElement);
