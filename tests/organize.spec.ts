@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { parseWithRules } from "../src/lib/organize-rules";
 
 const fixture = "http://127.0.0.1:54329";
@@ -47,7 +47,7 @@ test("a plain sentence is registered right away and can be undone", async ({ pag
 
   const input = page.getByLabel("일정이나 할 일을 편하게 적기");
   await input.fill("이번주 금요일부터 일요일까지 강원도 시댁감");
-  await input.press("Enter");
+  await page.getByRole("button", { name: "정리", exact: true }).click();
   const toast = page.locator(".toast");
   await expect(toast).toContainText("일정 등록: 강원도 시댁 방문 (1/1~1/3)");
   await expect(input).toHaveValue("");
@@ -82,7 +82,7 @@ test("web search is off by default, always reviewed, and off again after registe
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await input.fill("aice 신청기간 찾아서 등록해줘");
-  await input.press("Enter");
+  await page.getByRole("button", { name: "찾기", exact: true }).click();
   // Nothing found: say so, keep the text, save nothing.
   await expect(page.getByText("2027년 일정이 아직 공지되지 않았어요.")).toBeVisible();
   await expect(input).toHaveValue("aice 신청기간 찾아서 등록해줘");
@@ -178,7 +178,7 @@ test("pasted text is previewed and registered from the dashboard", async ({ page
 
   const input = page.getByLabel("일정이나 할 일을 편하게 적기");
   await input.fill("1. 인스타 게시물 올리기\n2. 오사카 여행 1/3~1/5\nㅋㅋㅋ");
-  await input.press("Enter");
+  await page.getByRole("button", { name: "정리", exact: true }).click();
   const dialog = page.getByRole("dialog");
 
   // No AI key in tests, so the free parser answers and says so.
@@ -198,4 +198,82 @@ test("pasted text is previewed and registered from the dashboard", async ({ page
   expect(trip).toHaveLength(1);
   expect(trip[0].title).toBe("오사카 여행");
   expect(trip[0].end_date > trip[0].event_date).toBe(true);
+});
+
+const signUp = async (page: Page, request: APIRequestContext, email: string) => {
+  const password = "Test-password-123!";
+  await request.post(`${fixture}/__test/reset`);
+  await request.post(`${fixture}/auth/v1/signup`, { data: { email, password } });
+  const mail = await (await request.get(`${fixture}/__test/mail?email=${email}`)).json();
+  await page.goto(`/auth/confirm?type=signup&token_hash=${mail.token_hash}`);
+  await expect(page).toHaveURL("/");
+  const session = await (await request.post(`${fixture}/auth/v1/token?grant_type=password`, { data: { email, password } })).json();
+  return { headers: { Authorization: `Bearer ${session.access_token}` }, userId: session.user.id as string };
+};
+const savedEvents = async (request: APIRequestContext) => (await (await request.get(`${fixture}/__test/data`)).json()).events;
+
+test("Enter adds a line and only the button sends", async ({ page, request }) => {
+  await signUp(page, request, "enter@example.test");
+  let sent = 0;
+  await page.route("**/api/organize", (route) => { sent += 1; return route.fulfill({ json: { source: "ai", items: [] } }); });
+  const input = page.getByLabel("일정이나 할 일을 편하게 적기");
+  await input.fill("내일 치과");
+  await input.press("Enter");
+  await input.pressSequentially("모레 회식");
+  await expect(input).toHaveValue("내일 치과\n모레 회식");
+  expect(sent).toBe(0);
+  await page.getByRole("button", { name: "정리", exact: true }).click();
+  await expect.poll(() => sent).toBe(1);
+});
+
+test("a delete request removes a single match, and asks when several fit", async ({ page, request }) => {
+  const { headers, userId } = await signUp(page, request, "delete@example.test");
+  const trip = { id: "11111111-1111-4111-8111-111111111111", title: "일본 여행", date: "2027-01-10", endDate: "2027-01-13", description: "항공권 예약함", startTime: "", endTime: "", category: "여행" };
+  const second = { ...trip, id: "22222222-2222-4222-8222-222222222222", title: "오사카 여행", date: "2027-01-20", endDate: undefined, description: "" };
+  await request.post(`${fixture}/rest/v1/events`, { headers, data: [trip, second].map((event) => ({ id: event.id, user_id: userId, title: event.title, description: event.description, event_date: event.date, end_date: event.endDate ?? null, category: event.category })) });
+  // Stands in for the AI lookup; tests never call OpenAI.
+  let removal: { events: unknown[]; missing: string[] } = { events: [], missing: ["유럽 여행"] };
+  await page.route("**/api/organize", (route) => route.fulfill({ json: { source: "ai", items: [], removal } }));
+  const input = page.getByLabel("일정이나 할 일을 편하게 적기");
+  const send = async (text: string) => { await input.fill(text); await page.getByRole("button", { name: "정리", exact: true }).click(); };
+  const dialog = page.getByRole("dialog");
+  const toast = page.locator(".toast");
+
+  // No match: say so and keep the text.
+  await send("유럽 여행 일정 삭제");
+  await expect(page.getByText("“유럽 여행”에 맞는 일정을 캘린더에서 찾지 못했어요.")).toBeVisible();
+  await expect(input).toHaveValue("유럽 여행 일정 삭제");
+  expect(await savedEvents(request)).toHaveLength(2);
+
+  // One match: deleted without asking, and undo restores it in full.
+  removal = { events: [trip], missing: [] };
+  await send("1월 일본 여행 일정 삭제");
+  await expect(toast).toContainText("일정 삭제: 일본 여행 (1/10~1/13)");
+  await expect(dialog).toHaveCount(0);
+  await expect(input).toHaveValue("");
+  expect(await savedEvents(request)).toMatchObject([{ title: "오사카 여행" }]);
+  await toast.getByRole("button", { name: "되돌리기" }).click();
+  await expect(toast).toContainText("삭제한 일정을 되돌렸어요");
+  expect(await savedEvents(request)).toContainEqual(expect.objectContaining({ id: trip.id, title: "일본 여행", event_date: "2027-01-10", end_date: "2027-01-13", description: "항공권 예약함" }));
+
+  // Several: nothing goes until the person picks.
+  removal = { events: [trip, second], missing: [] };
+  await send("1월 여행 일정 삭제");
+  await expect(dialog.getByText("비슷한 일정이 2개 있어요.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "0개 삭제" })).toBeDisabled();
+  expect(await savedEvents(request)).toHaveLength(2);
+  await dialog.getByRole("checkbox", { name: /오사카 여행/ }).check();
+  await dialog.getByRole("button", { name: "1개 삭제" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(toast).toContainText("일정 삭제: 오사카 여행 (1/20)");
+  await expect(input).toHaveValue("");
+  expect(await savedEvents(request)).toMatchObject([{ title: "일본 여행" }]);
+});
+
+test("without AI a delete request is refused instead of saved as a task", async ({ page, request }) => {
+  await signUp(page, request, "nodelete@example.test");
+  await page.getByLabel("일정이나 할 일을 편하게 적기").fill("1월 일본 여행 일정 삭제");
+  await page.getByRole("button", { name: "정리", exact: true }).click();
+  await expect(page.getByText("일정 삭제는 AI 키가 있어야 쓸 수 있어요.")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

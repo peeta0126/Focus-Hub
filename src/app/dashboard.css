@@ -103,7 +103,6 @@
 .month-day-number { display: block; font-size: 11px; }
 .month-day-items { display: grid; gap: 2px; margin-top: 4px; }
 .month-item { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 3px; border-radius: 3px; background: var(--accent-soft); font-size: 9px; }
-.month-count { display: none; }
 .calendar-message { color: var(--danger); font-size: 12px; }
 .calendar-detail { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 .calendar-detail-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
@@ -139,6 +138,7 @@ button.week-bar.cat-개인 { --week-tint: var(--accent-soft); }
 button.week-bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .continues-before { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .continues-after { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.week-more { display: none; }
 .month-more { display: block; font-size: 10px; color: var(--muted); padding-left: 3px; }
 /* Dashboard task card: inline add, editable rows. */
 .card-action { min-height: 36px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--subtext); font-size: 13px; font-weight: 600; white-space: nowrap; }
@@ -198,6 +198,11 @@ button.task-main:hover strong { color: var(--accent); }
 .organize-item-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .organize-item-fields label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
 .organize-item-fields .input { min-height: 38px; padding: 6px 10px; }
+.delete-choice { display: flex; align-items: center; gap: 12px; min-height: 32px; cursor: pointer; }
+.delete-choice input { width: 20px; height: 20px; flex: none; margin: 0; }
+.delete-choice span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.delete-choice small { color: var(--muted); font-size: 12px; }
+.delete-all { padding: 0 13px; font-size: 13px; }
 .organize-tags { display: flex; gap: 6px; flex-wrap: wrap; }
 .organize-group, .organize-suggested { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
 .organize-group { background: var(--surface-secondary); color: var(--subtext); }
@@ -286,22 +291,34 @@ button.task-main:hover strong { color: var(--accent); }
   .calendar-navigation button { min-width: 44px; height: 44px; }
   .week-grid { min-height: 64px; }
   .day-head { min-height: 64px; padding: 0; }
-  .day-events { display: none; }
-  .month-bar, button.week-bar { display: none; }
-  .month-day { justify-content: center; }
-  .day-column:has(.event-block, .week-bar-space) .day-head::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
-  .day-column { padding-inline: 1px; }
+  /* Week: short titles only. A tap anywhere in a day selects it; the list below shows times and opens items. */
+  .day-column { position: relative; padding-inline: 1px; }
+  .day-head::after { content: ""; position: absolute; inset: 0; }
+  /* The global press filter would make the button contain ::after, and the tap would miss. */
+  .week-grid .day-head:active { filter: none; }
+  .day-events { gap: 2px; padding: 4px 0; }
+  .event-block { height: 20px; padding: 2px 3px; border-left-width: 2px; border-radius: 4px; }
+  .event-block strong { font-size: 10px; line-height: 16px; text-overflow: clip; }
+  .event-block span { display: none; }
+  .day-events > .event-block:nth-of-type(n+4) { display: none; }
+  .week-more { display: block; padding-left: 4px; font-size: 10px; color: var(--muted); }
+  .week-bar-space { height: calc(var(--lanes) * 22px - 2px); }
+  button.week-bar { top: calc(70px + var(--lane) * 22px); height: 20px; padding: 2px 4px; pointer-events: none; }
+  .month-bar, button.week-bar { left: calc(var(--start) * 100% / 7 + 1px); width: calc(var(--days) * 100% / 7 - 3px); }
   .calendar-detail-list { grid-template-columns: 1fr; }
-  .month-day { min-height: 48px; text-align: center; padding: 4px; }
-  .month-day-items { display: none; }
-  .month-count { display: block; font-size: 9px; color: var(--accent); }
+  .month-grid { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .month-day { min-height: 82px; padding: 6px 1px 4px; }
+  .month-day:nth-child(7) { border-right: 0; }
+  .month-week:last-child .month-day { border-bottom: 0; }
+  .month-day.selected { border-radius: 8px; }
+  .month-day-number { font-size: 12px; text-align: center; }
+  .month-item { padding-inline: 3px; font-size: 10px; text-overflow: clip; }
   .project-mini, .goal-row { min-height: 48px; }
 }
 .dashboard-intro h1, .page-heading h1 { overflow-wrap: anywhere; }
 @media (max-width: 767px) { .dashboard-grid .empty-state { min-height: 64px; padding: 12px; } }
-/* Seven-day controls retain usable touch widths on narrow phones. */
+/* Slimmer side padding keeps the seven day columns wide on narrow phones. */
 @media (max-width: 400px) {
-  .dashboard-grid .weekly-card { width: calc(100% + 32px); margin-inline: -16px; padding-inline: 0; border-left: 0; border-right: 0; border-radius: 0; }
-  .weekly-card .calendar-header, .weekly-card .calendar-navigation, .weekly-card .calendar-detail { margin-inline: 16px; }
-  .weekly-card .day-head { min-width: 44px; }
+  .dashboard-grid .weekly-card { padding-inline: 8px; }
+  .weekly-card .calendar-header, .weekly-card .calendar-navigation, .weekly-card .calendar-detail { margin-inline: 8px; }
 }

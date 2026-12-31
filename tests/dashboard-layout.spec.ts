@@ -119,6 +119,9 @@ test("tablet and mobile keep their existing placement and content-sized cards", 
       expect(habits!.y).toBeGreaterThanOrEqual(calendar!.y + calendar!.height);
       expect(goals!.y).toBeGreaterThanOrEqual(habits!.y + habits!.height);
       expect(tasks!.height).toBeLessThan(390);
+      // The calendar is a rounded card in line with the others, also on narrow phones.
+      expect([calendar!.x, calendar!.width]).toEqual([tasks!.x, tasks!.width]);
+      expect(await page.locator(".weekly-card").evaluate((element) => getComputedStyle(element).borderRadius)).toBe(await page.locator(".tasks-card").evaluate((element) => getComputedStyle(element).borderRadius));
       await expect(page.locator(".notes-card")).toBeHidden();
     } else {
       const tasks = await page.locator(".tasks-card").boundingBox();

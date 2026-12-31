@@ -65,20 +65,28 @@ test("a multi-day event is added from the calendar and is drawn once across its 
   const bar = calendar.locator(".month-grid").getByText("3일 여행");
   await expect(bar).toHaveCount(1);
   const firstDay = calendar.locator(`.month-day[aria-label^="${start}"]`);
-  if (info.project.name === "desktop") {
-    const cell = (await firstDay.boundingBox())!;
-    const bounds = (await bar.boundingBox())!;
-    expect(bounds.x).toBeGreaterThanOrEqual(cell.x);
-    expect(bounds.width).toBeGreaterThan(cell.width * 2.8);
-    expect(bounds.width).toBeLessThan(cell.width * 3);
-  }
+  await expect(bar).toBeVisible();
+  const cell = (await firstDay.boundingBox())!;
+  const bounds = (await bar.boundingBox())!;
+  expect(bounds.x).toBeGreaterThanOrEqual(cell.x);
+  expect(bounds.width).toBeGreaterThan(cell.width * 2.8);
+  expect(bounds.width).toBeLessThan(cell.width * 3);
   await firstDay.click();
+
+  // The week view names it too, and on a phone a tap on a day's items selects that day.
+  await calendar.getByRole("button", { name: "주간", exact: true }).click();
+  await expect(calendar.locator(".week-bar", { hasText: "3일 여행" })).toBeVisible();
+  if (info.project.name === "mobile") {
+    const nextDay = calendar.locator(".day-column").nth(2);
+    await nextDay.click({ position: { x: 20, y: 80 } });
+    await expect(nextDay.locator(".day-head")).toHaveAttribute("aria-pressed", "true");
+  }
 
   await calendar.locator(".calendar-detail-item", { hasText: "3일 여행" }).click();
   await expect(page.getByRole("dialog").getByLabel("종료일")).toHaveValue(end);
   page.once("dialog", (confirm) => confirm.accept());
   await page.getByRole("dialog").getByRole("button", { name: "삭제", exact: true }).click();
-  await expect(bar).toHaveCount(0);
+  await expect(calendar.getByText("3일 여행")).toHaveCount(0);
 });
 
 test("multi-day events get one span per week row and never overlap", async ({}, info) => {

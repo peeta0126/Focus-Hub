@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TASK_CATEGORIES } from "./taskCategories";
+import type { CalendarEvent } from "./types";
 
 /** Longest paste the organizer accepts, in characters (a long notice or chat still fits). */
 export const ORGANIZE_MAX_LENGTH = 6000;
@@ -41,7 +42,18 @@ export const organizedItemSchema = z.object({
   memo: z.string(),
 });
 
-export const organizeResultSchema = z.object({ items: z.array(organizedItemSchema).max(60) });
+/** A request to delete events already in the calendar, e.g. "1월 일본 여행 일정 삭제". */
+export const deletionRequestSchema = z.object({
+  /** What to delete, in the person's words: "일본 여행". */
+  target: z.string(),
+  /** Days the event must overlap; null when the text gives none. */
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+});
+
+export const organizeResultSchema = z.object({ items: z.array(organizedItemSchema).max(60), deletions: z.array(deletionRequestSchema).max(5) });
+
+export type DeletionRequest = z.infer<typeof deletionRequestSchema>;
 
 export type OrganizedItem = z.infer<typeof organizedItemSchema>;
 /** "search": the dates came from the web, so they are always reviewed before saving. */
@@ -52,9 +64,21 @@ export interface OrganizeResponse {
   source: OrganizeSource;
   /** Shown above the preview, e.g. why the free parser was used. */
   notice?: string;
+  /** Present when the text asked to delete events. Nothing is deleted yet: the dashboard does that. */
+  removal?: {
+    /** Calendar events that fit the request. */
+    events: CalendarEvent[];
+    /** Requests that no event fits. */
+    missing: string[];
+  };
 }
 
-function validDate(value: string | null): string | null {
+/** Spots a delete command without AI, so the free parser never turns it into a new task. */
+export function looksLikeDeletion(text: string): boolean {
+  return text.split(/\r?\n/).some((line) => /일정.*(?:삭제|지워|지우|없애|취소)/.test(line) || /(?:삭제\s*해|지워|없애)\s*(?:줘|주세요)[.!~\s]*$/.test(line));
+}
+
+export function validDate(value: string | null): string | null {
   if (!value || !DATE.test(value)) return null;
   const [year, month, day] = value.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));

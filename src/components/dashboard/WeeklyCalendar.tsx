@@ -14,6 +14,8 @@ const weekLabels = ["월", "화", "수", "목", "금", "토", "일"];
 const monthLabels = ["일", "월", "화", "수", "목", "금", "토"];
 /** More tasks than this on one day fold behind a button in the day list. */
 const DAY_TASK_FOLD = 3;
+/** Items a day shows in the phone week view before "+N"; keep in step with the nth-of-type rule in dashboard.css. */
+const WEEK_PHONE_LIMIT = 3;
 /** Lines shown in a month cell before "+N". */
 const MONTH_SLOTS = 2;
 
@@ -179,8 +181,9 @@ export function WeeklyCalendar({ events: initialEvents = [], tasks: initialTasks
     for (const task of data.tasks) {
       if (!linkedTaskIds.has(task.id)) result.get(task.dueDate)?.tasks.push(task);
     }
-    // Multi-day events first in the day list below the calendar.
-    for (const items of result.values()) items.events.sort((a, b) => Number(Boolean(b.endDate)) - Number(Boolean(a.endDate)));
+    // Multi-day events first, then other events, then events made from tasks, so tasks never crowd out an event.
+    const rank = (event: CalendarEvent) => event.endDate ? 0 : event.sourceTaskId ? 2 : 1;
+    for (const items of result.values()) items.events.sort((a, b) => rank(a) - rank(b));
     return result;
   }, [data.events, data.tasks, dates]);
   /** Each calendar row with its multi-day events, drawn once per row instead of once per day. */
@@ -237,12 +240,14 @@ export function WeeklyCalendar({ events: initialEvents = [], tasks: initialTasks
     {view === "week" ? <div className="week-grid" role="group" aria-label={title}>
       {dates.map((date, index) => {
         const items = itemsByDate.get(date) ?? { events: [], tasks: [] };
+        const single = items.events.filter((event) => !event.endDate).length;
         return <div key={date} className={`day-column${date === today ? " today" : ""}${date === selectedDate ? " selected" : ""}`}>
           <button type="button" className="day-head" aria-label={`${date} 선택`} aria-pressed={date === selectedDate} onClick={() => setSelectedDate(date)} onDoubleClick={() => onAddEvent?.(date)}><span>{weekLabels[index]}</span><b>{dateNumber(date)}</b></button>
           <div className="day-events">
             {lanesOn(weeks[0].spans, index) > 0 && <span className="week-bar-space" style={{ "--lanes": lanesOn(weeks[0].spans, index) } as CSSProperties} aria-hidden="true" />}
             {items.events.filter((event) => !event.endDate).map((event) => <button type="button" key={`event-${event.id}`} className={`event-block cat-${event.category}`} onClick={() => openEvent(event)}><strong>{event.title}</strong><span>{eventTime(event)}</span></button>)}
             {items.tasks.map((task) => <button type="button" key={`task-${task.id}`} className={`event-block calendar-task${task.status === "done" ? " done" : ""}`} onClick={() => onOpenTask?.(task)}><strong>{task.title}</strong><span>{task.status === "done" ? "완료" : task.dueTime?.slice(0, 5) || "할 일"}</span></button>)}
+            {single + items.tasks.length > WEEK_PHONE_LIMIT && <span className="week-more" aria-hidden="true">+{single + items.tasks.length - WEEK_PHONE_LIMIT}</span>}
           </div>
         </div>;
       })}
@@ -267,7 +272,6 @@ export function WeeklyCalendar({ events: initialEvents = [], tasks: initialTasks
               {dayTasks.map((task) => <span key={`task-${task.id}`} className="month-item task">{task.status === "done" ? "✓ " : ""}{task.title}</span>)}
               {hidden > 0 ? <span className="month-more">+{hidden}</span> : null}
             </span>
-            {count ? <span className="month-count" aria-hidden="true">{count}</span> : null}
           </button>;
         })}
           {spans.filter((span) => span.lane < MONTH_SLOTS).map((span) => {

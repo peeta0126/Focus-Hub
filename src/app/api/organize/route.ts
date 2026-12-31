@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import { DEFAULT_TIME_ZONE, getLocalDateString } from "@/lib/date";
-import { ORGANIZE_MAX_LENGTH, type OrganizeResponse } from "@/lib/organize";
-import { DEFAULT_ORGANIZE_MODEL, organizeWithAI, searchWithAI } from "@/lib/organize-ai";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { addDaysToDateString, DEFAULT_TIME_ZONE, getLocalDateString } from "@/lib/date";
+import { fetchEventsOverlapping } from "@/lib/events";
+import { looksLikeDeletion, ORGANIZE_MAX_LENGTH, validDate, type DeletionRequest, type OrganizeResponse } from "@/lib/organize";
+import { DEFAULT_ORGANIZE_MODEL, matchEventsWithAI, organizeWithAI, searchWithAI } from "@/lib/organize-ai";
 import { parseWithRules } from "@/lib/organize-rules";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,6 +22,26 @@ function safeTimeZone(value: unknown) {
 
 function fail(message: string, status: number) {
   return NextResponse.json({ error: message }, { status });
+}
+
+/** Without a stated period, look from a month ago onwards: people rarely mean older events. */
+const DELETE_LOOKBACK_DAYS = 30;
+/** Most events one delete request is compared with. */
+const DELETE_CANDIDATES = 300;
+
+/** Finds the events the person wants deleted. It only looks them up; the dashboard deletes. */
+async function findRemoval(supabase: SupabaseClient, userId: string, requests: DeletionRequest[], today: string, apiKey: string, model: string): Promise<NonNullable<OrganizeResponse["removal"]>> {
+  const found = await Promise.all(requests.map(async (request) => {
+    const from = validDate(request.from);
+    const { events, error } = await fetchEventsOverlapping(supabase, userId, from ?? addDaysToDateString(today, -DELETE_LOOKBACK_DAYS), validDate(request.to) ?? "9999-12-31");
+    if (error) throw error;
+    // An event made from a task goes away with its task, not on its own.
+    return matchEventsWithAI(request, events.filter((event) => !event.sourceTaskId).slice(0, DELETE_CANDIDATES), apiKey, model);
+  }));
+  return {
+    events: [...new Map(found.flat().map((event) => [event.id, event])).values()],
+    missing: requests.filter((_, index) => !found[index].length).map((request) => request.target),
+  };
 }
 
 export async function POST(request: Request) {
@@ -56,12 +78,23 @@ export async function POST(request: Request) {
       return fail("인터넷 검색에 실패했어요. 잠시 뒤 다시 시도해주세요.", 502);
     }
   }
+  // The free parser cannot delete, and would add "… 삭제" as a new task.
+  let deleting = looksLikeDeletion(text);
+  if (!apiKey && deleting) return fail("일정 삭제는 AI 키가 있어야 쓸 수 있어요. 캘린더에서 직접 지워주세요.", 503);
   if (!apiKey) return withRules("AI 키가 설정되지 않아 기본 규칙으로 정리했어요. 내용을 확인해주세요.");
 
   try {
-    const items = await organizeWithAI(text, today, timeZone, apiKey, process.env.OPENAI_MODEL || DEFAULT_ORGANIZE_MODEL);
-    return NextResponse.json({ items, source: "ai" } satisfies OrganizeResponse);
+    const model = process.env.OPENAI_MODEL || DEFAULT_ORGANIZE_MODEL;
+    const { items, deletions } = await organizeWithAI(text, today, timeZone, apiKey, model);
+    if (!deletions.length) return NextResponse.json({ items, source: "ai" } satisfies OrganizeResponse);
+    deleting = true;
+    const removal = await findRemoval(supabase, user.id, deletions, today, apiKey, model);
+    return NextResponse.json({ items, source: "ai", removal } satisfies OrganizeResponse);
   } catch (error) {
+    if (deleting) {
+      console.error("AI delete lookup failed", error);
+      return fail("삭제할 일정을 찾지 못했어요. 지워진 일정은 없어요. 잠시 뒤 다시 시도해주세요.", 502);
+    }
     console.error("AI organize failed; falling back to rules", error);
     return withRules("AI 정리에 실패해서 기본 규칙으로 정리했어요. 내용을 확인해주세요.");
   }

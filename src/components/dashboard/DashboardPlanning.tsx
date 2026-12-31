@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { deleteTask, saveTask, setTaskStatus } from "@/lib/tasks";
 import type { CalendarEvent, Task } from "@/lib/types";
 import { createUuid } from "@/lib/uuid";
+import { DeleteEventsDialog } from "./DeleteEventsDialog";
 import { EventDialog } from "./EventDialog";
 import { OrganizeDialog } from "./OrganizeDialog";
 import { itemSaveTitle, type OrganizedItem, type OrganizeResponse } from "@/lib/organize";
@@ -40,6 +41,12 @@ function savedMessage(items: OrganizedItem[]) {
   return `${kind} 등록: ${itemSaveTitle(item)}${when}`;
 }
 
+function deletedMessage(events: CalendarEvent[]) {
+  if (events.length !== 1) return `일정 ${events.length}개를 삭제했어요.`;
+  const [event] = events;
+  return `일정 삭제: ${event.title} (${shortDate(event.date)}${event.endDate ? `~${shortDate(event.endDate)}` : ""})`;
+}
+
 async function getSession(): Promise<Session> {
   const supabase = createClient();
   if (!supabase) return { error: "데이터베이스 연결 설정을 확인해주세요." };
@@ -62,7 +69,9 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
   const [taskEditor, setTaskEditor] = useState<TaskEditor | null>(null);
   const [eventEditor, setEventEditor] = useState<EventEditor | null>(null);
   const [review, setReview] = useState<OrganizeResponse | null>(null);
-  /** Remounts the input bar, clearing it, once a reviewed text is registered. */
+  /** Several events fit a delete request; the person picks which ones go. */
+  const [deleteChoices, setDeleteChoices] = useState<CalendarEvent[] | null>(null);
+  /** Remounts the input bar, clearing it, once a reviewed text is dealt with. */
   const [inputKey, setInputKey] = useState(0);
   const [toast, setToast] = useState<Notice | null>(null);
   const [calendarVersion, setCalendarVersion] = useState(0);
@@ -162,7 +171,8 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
     notify("일정을 삭제했어요.");
   };
 
-  const undoRegister = async (rows: SavedRow[]) => {
+  /** Takes back what one input did: removes the rows it saved and puts back the events it deleted. */
+  const undoInput = async (rows: SavedRow[], deleted: CalendarEvent[]) => {
     setToast(null);
     const session = await getSession();
     if ("error" in session) { notify(session.error, "error"); return; }
@@ -172,12 +182,32 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
       if (error) { console.error("Failed to undo", table, error); failed = true; continue; }
       if (table === "tasks") setTasks((current) => current.filter((task) => task.id !== id));
     }
+    for (const event of deleted) {
+      const error = await writeEvent(session.supabase, session.userId, {
+        title: event.title, description: event.description ?? "", date: event.date, endDate: event.endDate ?? "", startTime: event.startTime, endTime: event.endTime, category: event.category,
+      }, undefined, event.id);
+      if (error) failed = true;
+    }
     refreshCalendar();
-    notify(failed ? "일부 항목을 되돌리지 못했습니다." : "등록을 되돌렸어요.", failed ? "error" : "success");
+    notify(failed ? "일부 항목을 되돌리지 못했습니다." : !deleted.length ? "등록을 되돌렸어요." : !rows.length ? "삭제한 일정을 되돌렸어요." : "등록과 삭제를 되돌렸어요.", failed ? "error" : "success");
   };
 
-  /** Saves organized items and offers undo; returns the ones that failed, or null when all were saved. */
-  const registerItems = async (items: OrganizedItem[]) => {
+  /** Deletes calendar events and offers undo. All go in one request, so either every one is deleted or none. */
+  const deleteEvents = async (chosen: CalendarEvent[]): Promise<string | null> => {
+    const session = await getSession();
+    if ("error" in session) return session.error;
+    const { error } = await session.supabase.from("events").delete().in("id", chosen.map((event) => event.id)).eq("user_id", session.userId);
+    if (error) {
+      console.error("Failed to delete events", error);
+      return "일정을 삭제하지 못했습니다. 다시 시도해주세요.";
+    }
+    refreshCalendar();
+    setToast({ message: deletedMessage(chosen), tone: "success", action: { label: "되돌리기", run: () => void undoInput([], chosen) } });
+    return null;
+  };
+
+  /** Saves organized items and offers undo, together with events the same input deleted; returns the ones that failed, or null when all were saved. */
+  const registerItems = async (items: OrganizedItem[], deleted: CalendarEvent[] = []) => {
     const session = await getSession();
     if ("error" in session) return { error: session.error, failed: items };
     const failed: OrganizedItem[] = [];
@@ -206,16 +236,24 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
     }
     if (rows.length) refreshCalendar();
     if (failed.length) return { error: `${rows.length ? `${rows.length}개는 등록했고, ` : ""}${failed.length}개는 등록하지 못했어요. ${reason}`, failed };
-    setToast({ message: savedMessage(items), tone: "success", action: { label: "되돌리기", run: () => void undoRegister(rows) } });
+    setToast({ message: [savedMessage(items), ...(deleted.length ? [deletedMessage(deleted)] : [])].join(" / "), tone: "success", action: { label: "되돌리기", run: () => void undoInput(rows, deleted) } });
     return null;
   };
 
   /** Plain, short input is registered right away; long, inferred or incomplete results are reviewed first. */
   const handleOrganized = async (result: OrganizeResponse) => {
+    // One event fits the delete request: delete it right away. Several: show them and let the person pick.
+    const matches = result.removal?.events ?? [];
+    const deleted = matches.length === 1 ? matches : [];
+    if (deleted.length) {
+      const error = await deleteEvents(deleted);
+      if (error) { notify(error, "error"); return false; }
+    } else if (matches.length) setDeleteChoices(matches);
+    if (!result.items.length) return deleted.length > 0;
     const clear = result.source === "ai" && result.items.length <= DIRECT_LIMIT
       && result.items.every((item) => !item.suggested && (item.kind !== "event" || item.date));
     if (!clear) { setReview(result); return false; }
-    const problem = await registerItems(result.items);
+    const problem = await registerItems(result.items, deleted);
     if (!problem) return true;
     setReview({ items: problem.failed, source: result.source, notice: problem.error });
     return false;
@@ -225,6 +263,14 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
     const problem = await registerItems(items);
     if (problem) return problem;
     setReview(null);
+    setInputKey((key) => key + 1);
+    return null;
+  };
+
+  const deleteChosen = async (chosen: CalendarEvent[]) => {
+    const error = await deleteEvents(chosen);
+    if (error) return error;
+    setDeleteChoices(null);
     setInputKey((key) => key + 1);
     return null;
   };
@@ -267,6 +313,7 @@ export function DashboardPlanning({ initialTasks, events, calendarTasks, timeZon
       onDelete={editingEvent ? () => removeEvent(editingEvent) : undefined}
     />}
     {review && <OrganizeDialog result={review} onClose={() => setReview(null)} onRegister={registerReviewed} />}
+    {deleteChoices && !review && <DeleteEventsDialog events={deleteChoices} onClose={() => setDeleteChoices(null)} onDelete={deleteChosen} />}
     {toast && <Toast message={toast.message} tone={toast.tone} action={toast.action} onDone={() => setToast(null)} />}
   </>;
 }
