@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FillShape, FillShapes } from "@/components/common/FillShape";
 import { Icon } from "@/components/common/Icon";
 import { getCalendarRange, getDateRangeStrings, getMonthRange, shiftMonth } from "@/lib/calendar";
 import { DEFAULT_TIME_ZONE, getDateStringInTimeZone, getLocalDateString } from "@/lib/date";
@@ -156,16 +157,17 @@ export function MonthlyHabitTracker() {
             const completionCount = selectedHabit ? Number(completedIds.has(selectedHabit.id)) : completedIds.size;
             const beforeCreation = selectedHabit ? date < selectedHabit.createdDate : false;
             const nonTarget = selectedHabit?.frequency === "weekly" && completionCount === 0;
-            const intensity = selectedHabit ? (completionCount ? 3 : 0) : Math.min(3, completionCount);
-            const className = [`habit-day`, outside ? "outside" : "", future ? "future" : "", beforeCreation || nonTarget ? "neutral" : "", date === today ? "today" : "", date === selectedDate ? "selected" : "", intensity ? `level-${intensity}` : ""].filter(Boolean).join(" ");
-            const stateText = selectedHabit ? (completionCount ? "완료" : beforeCreation ? "생성 전" : nonTarget ? "대상 요일 미설정" : "미완료") : `${completionCount}개 완료`;
-            return <button key={date} type="button" className={className} disabled={outside} aria-label={`${date}, ${stateText}`} aria-pressed={date === selectedDate} onClick={() => setSelectedDate(date)}><span>{Number(date.slice(8))}</span>{!outside && completionCount > 0 ? <b aria-hidden="true">{selectedHabit ? "✓" : completionCount}</b> : null}</button>;
+            // A habit counts from the day it was made, or earlier when it was recorded earlier.
+            const total = selectedHabit ? 1 : habits.filter((habit) => habit.createdDate <= date || completedIds.has(habit.id)).length;
+            const className = [`habit-day`, outside ? "outside" : "", future ? "future" : "", beforeCreation || nonTarget ? "neutral" : "", date === today ? "today" : "", date === selectedDate ? "selected" : ""].filter(Boolean).join(" ");
+            const stateText = selectedHabit ? (completionCount ? "완료" : beforeCreation ? "생성 전" : nonTarget ? "대상 요일 미설정" : "미완료") : `${total}개 중 ${completionCount}개 완료`;
+            return <button key={date} type="button" className={className} disabled={outside} aria-label={`${date}, ${stateText}`} aria-pressed={date === selectedDate} onClick={() => setSelectedDate(date)}><span>{Number(date.slice(8))}</span>{!outside && !future && total > 0 && !(beforeCreation && !completionCount) ? <><FillShape part={completionCount / total} />{!selectedHabit && completionCount > 0 ? <b aria-hidden="true">{completionCount}/{total}</b> : null}</> : null}</button>;
           })}
         </div>
-        <div className="habit-legend" role="group" aria-label="완료 강도 범례"><span><i className="level-0" />0</span><span><i className="level-1" />1</span><span><i className="level-2" />2</span><span><i className="level-3" />3+</span></div>
+        <div className="habit-legend" role="group" aria-label="그림이 뜻하는 것"><span><FillShape part={0} />아직</span><span><FillShape part={.5} />절반</span><span><FillShape part={1} />모두 완료</span></div>
         {selectedHabit?.frequency === "weekly" ? <p className="habit-method-note">주간 습관은 요일 설정이 없어 주별 목표 {selectedHabit.targetCount}회로 달성률을 계산하며, 요일 기반 연속 기록은 표시하지 않습니다.</p> : selectedHabitId === "all" ? <p className="habit-method-note">전체 달성률은 각 습관의 목표 기회를 합산합니다. 연속 기록은 개별 일간 습관을 선택하면 확인할 수 있습니다.</p> : <p className="habit-method-note">통계 기간: {monthLabel} · 오늘 이후와 습관 생성 이전 날짜는 달성률에서 제외됩니다.</p>}
       </div>
-      <aside className="habit-day-detail" aria-live="polite"><div className="habit-day-detail-head"><div><span>선택한 날짜</span><h3>{selectedDateLabel}</h3></div><span>{selectedCompletions.size} / {habits.length}</span></div><div className="habit-record-list">{habits.map((habit) => { const done = selectedCompletions.has(habit.id); return <div key={habit.id} className={done ? "done" : ""}><span className="habit-record-check" aria-hidden="true">{done ? "✓" : ""}</span><span className="habit-record-icon">{habit.icon}</span><strong title={habit.title}>{habit.title}</strong><small>{done ? "완료" : selectedDate > today ? "예정" : "미완료"}</small></div>; })}{!loading && habits.length === 0 ? <p className="habit-empty">활성 습관을 추가하면 이곳에 월간 기록이 표시됩니다.</p> : null}</div></aside>
+      <aside className="habit-day-detail" aria-live="polite"><div className="habit-day-detail-head"><div><span>선택한 날짜</span><h3>{selectedDateLabel}</h3></div><span>{selectedCompletions.size} / {habits.length}</span></div>{habits.length > 0 && <FillShapes done={selectedCompletions.size} total={habits.length} />}<div className="habit-record-list">{habits.map((habit) => { const done = selectedCompletions.has(habit.id); return <div key={habit.id} className={done ? "done" : ""}><span className="habit-record-check" aria-hidden="true">{done ? "✓" : ""}</span><span className="habit-record-icon">{habit.icon}</span><strong title={habit.title}>{habit.title}</strong><small>{done ? "완료" : selectedDate > today ? "예정" : "미완료"}</small></div>; })}{!loading && habits.length === 0 ? <p className="habit-empty">활성 습관을 추가하면 이곳에 월간 기록이 표시됩니다.</p> : null}</div></aside>
     </div>
   </section>;
 }

@@ -22,7 +22,7 @@ test("all pages adapt at 320, 375, 768, 1024, 1440 and 1920; navigation and them
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
-  const routes = ["/", "/planner", "/tasks", "/projects", "/goals", "/habits", "/notes", "/journal", "/cs", "/resources", "/settings", "/more"];
+  const routes = ["/", "/planner", "/tasks", "/goals", "/habits", "/notes", "/cs", "/resources", "/settings", "/more"];
   const widths = info.project.name === "desktop" ? [768, 1024, 1440, 1920] : [320, 375, 430];
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
@@ -55,8 +55,8 @@ test("all pages adapt at 320, 375, 768, 1024, 1440 and 1920; navigation and them
     }
     await page.setViewportSize({ width: 375, height: 900 });
     await page.getByRole("navigation", { name: "모바일 메뉴" }).getByRole("link", { name: "더보기" }).click();
-    await page.getByRole("main").getByRole("link", { name: "프로젝트 워크스페이스" }).click();
-    await expect(page).toHaveURL("/projects");
+    await page.getByRole("main").getByRole("link", { name: /목표/ }).click();
+    await expect(page).toHaveURL("/goals");
   }
   for (const theme of ["dark", "light"]) {
     await page.goto("/settings");
@@ -137,41 +137,13 @@ test("schedule CRUD in month/week and locked linked tasks", async ({ page, reque
   expect(data.events).toHaveLength(1);
 });
 
-test("project CRUD with linked task, progress and detail navigation", async ({ page, request }) => {
-  await page.goto("/projects");
-  await page.getByRole("main").getByRole("button", { name: "새 프로젝트", exact: false }).first().click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("프로젝트 이름").fill("집중 프로젝트");
-  await dialog.getByLabel("상태", { exact: true }).selectOption("active");
-  await dialog.getByRole("button", { name: "저장", exact: true }).click();
-  await expect(page.getByRole("link", { name: "집중 프로젝트 상세 보기" })).toBeVisible();
-  await page.getByRole("link", { name: "집중 프로젝트 상세 보기" }).click();
-  await expect(page.getByRole("heading", { name: "집중 프로젝트", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "할 일 추가", exact: true }).click();
-  await dialog.getByLabel("제목", { exact: false }).fill("프로젝트 작업");
-  await dialog.getByRole("button", { name: "저장", exact: true }).click();
-  await expect(page.getByText("프로젝트 작업", { exact: true })).toBeVisible();
-  const data = await (await request.get(`${fixture}/__test/data`)).json();
-  expect(data.tasks[0].project_id).toBe(data.projects[0].id);
-  await page.goto("/projects");
-  await page.getByRole("button", { name: "집중 프로젝트 메뉴" }).click();
-  await page.getByRole("button", { name: "수정", exact: true }).click();
-  await dialog.getByLabel("프로젝트 이름").fill("수정한 프로젝트");
-  await dialog.getByRole("button", { name: "저장", exact: true }).click();
-  await page.getByRole("button", { name: "수정한 프로젝트 메뉴" }).click();
-  page.once("dialog", (prompt) => prompt.accept());
-  await page.getByRole("button", { name: "삭제", exact: true }).click();
-  await expect(page.getByRole("link", { name: "수정한 프로젝트 상세 보기" })).toHaveCount(0);
-});
-
-test("goals, habits, notes, journal, learning, resources and settings retain storage contracts", async ({ page, request }) => {
+test("habits, notes, learning, resources and settings retain storage contracts", async ({ page, request }) => {
   test.setTimeout(120_000);
   const dialog = page.getByRole("dialog");
-  for (const [route, field, title] of [["/goals", "목표", "집중 목표"], ["/habits", "습관 이름", "물 마시기"], ["/cs", "제목", "학습 기록"], ["/resources", "자료 이름", "참고 문서"]]) {
+  for (const [route, field, title] of [["/habits", "습관 이름", "물 마시기"], ["/cs", "제목", "학습 기록"], ["/resources", "자료 이름", "참고 문서"]]) {
     await page.goto(route);
     await page.locator(".toolbar").getByRole("button").filter({ visible: true }).click();
     await dialog.getByLabel(field, { exact: true }).fill(title);
-    if (route === "/goals") await dialog.getByLabel("진행률").fill("35");
     if (route === "/habits") await dialog.getByLabel("목표 횟수").fill("1");
     if (route === "/cs") await dialog.getByLabel("공부 날짜").fill(today());
     if (route === "/resources") await dialog.getByLabel("URL", { exact: true }).fill("https://example.com/docs");
@@ -192,10 +164,6 @@ test("goals, habits, notes, journal, learning, resources and settings retain sto
   if (await page.getByRole("button", { name: "노트 목록" }).isVisible()) await page.getByRole("button", { name: "노트 목록" }).click();
   await page.getByRole("button", { name: /집중 노트/ }).click();
   await expect(page.getByLabel("제목", { exact: true })).toHaveValue("집중 노트");
-  await page.goto("/journal");
-  await page.getByLabel("오늘 있었던 일").fill("리디자인 검증");
-  await page.getByRole("button", { name: "저널 저장" }).click();
-  await expect(page.getByRole("status")).toContainText("저널을 저장");
   await page.goto("/settings");
   await expect(page.getByLabel("오늘의 문구")).toBeEnabled();
   await page.getByLabel("오늘의 문구").fill("작은 진전");
@@ -203,10 +171,8 @@ test("goals, habits, notes, journal, learning, resources and settings retain sto
   await page.reload();
   await expect(page.getByLabel("오늘의 문구")).toHaveValue("작은 진전");
   const data = await (await request.get(`${fixture}/__test/data`)).json();
-  expect(data.goals[0].progress).toBe(35);
   expect(data.habit_records[0].completed).toBe(true);
   expect(data.notes[0].content).toBe("오늘의 기록");
-  expect(data.journal_entries[0].events).toBe("리디자인 검증");
   expect(data.cs_study_logs[0].title).toBe("학습 기록");
   expect(data.resources[0].url).toBe("https://example.com/docs");
 });

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { defaultCategory } from "@/lib/preferences";
+import { usePreferences } from "@/lib/usePreferences";
 import { Modal } from "@/components/common/Modal";
 import type { OrganizedItem, OrganizeResponse } from "@/lib/organize";
 
@@ -23,6 +25,7 @@ const memoLink = (memo: string) => memo.match(/https?:\/\/\S+/)?.[0];
 /** Review step for organized text: fix or drop items before they are saved. */
 export function OrganizeDialog({ result: { items: found, source, notice }, onClose, onRegister }: OrganizeDialogProps) {
   const [items, setItems] = useState(() => toDrafts(found));
+  const names = usePreferences().categories.map((item) => item.name);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -54,8 +57,8 @@ export function OrganizeDialog({ result: { items: found, source, notice }, onClo
           <div className="organize-item-head">
             <input type="checkbox" checked={item.include} onChange={(event) => update(item.key, { include: event.target.checked })} aria-label={`${index + 1}번 항목 등록`} />
             <div className="organize-kind" role="group" aria-label={`${index + 1}번 항목 종류`}>
-              <button type="button" className={item.kind === "task" ? "active" : ""} aria-pressed={item.kind === "task"} onClick={() => update(item.key, { kind: "task", endDate: null, endTime: null, category: "개인" })}>할 일</button>
-              <button type="button" className={item.kind === "event" ? "active" : ""} aria-pressed={item.kind === "event"} onClick={() => update(item.key, { kind: "event", category: "일정" })}>일정</button>
+              <button type="button" className={item.kind === "task" ? "active" : ""} aria-pressed={item.kind === "task"} onClick={() => update(item.key, { kind: "task", endDate: null, endTime: null, category: defaultCategory(names, "개인") })}>할 일</button>
+              <button type="button" className={item.kind === "event" ? "active" : ""} aria-pressed={item.kind === "event"} onClick={() => update(item.key, { kind: "event", category: defaultCategory(names, "일정") })}>일정</button>
               <button type="button" className={item.kind === "note" ? "active" : ""} aria-pressed={item.kind === "note"} onClick={() => update(item.key, { kind: "note", category: "메모" })}>메모</button>
             </div>
             <input className="input organize-title" value={item.title} maxLength={100} onChange={(event) => update(item.key, { title: event.target.value })} aria-label={`${index + 1}번 항목 제목`} />

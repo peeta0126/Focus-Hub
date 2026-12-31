@@ -145,7 +145,7 @@ test("pages verify the token without asking the Auth server and reject a forged 
   await page.goto("/more");
   await page.waitForLoadState("networkidle");
   const before = await lookups();
-  for (const path of ["/", "/projects"]) {
+  for (const path of ["/", "/tasks"]) {
     const response = await page.request.get(path);
     expect(response.ok()).toBeTruthy();
     expect(new URL(response.url()).pathname).toBe(path);
@@ -160,7 +160,7 @@ test("pages verify the token without asking the Auth server and reject a forged 
   const claims = { ...JSON.parse(Buffer.from(payload, "base64url").toString()), sub: "00000000-0000-4000-8000-000000000000" };
   session.access_token = [header, Buffer.from(JSON.stringify(claims)).toString("base64url"), signature].join(".");
   await page.context().addCookies([{ ...cookie, value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}` }]);
-  for (const path of ["/", "/projects"]) {
+  for (const path of ["/", "/tasks"]) {
     expect(new URL((await page.request.get(path)).url()).pathname).toBe("/login");
   }
 });

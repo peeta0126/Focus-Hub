@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   turbopack: { root: process.cwd() },
   allowedDevOrigins: ["10.10.21.33"],
+  // Pages that no longer exist; old bookmarks land on the dashboard.
+  async redirects() {
+    return ["/projects", "/projects/:path*", "/journal"].map((source) => ({ source, destination: "/", permanent: false }));
+  },
   async headers() {
     return [
       {

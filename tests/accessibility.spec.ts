@@ -2,15 +2,12 @@ import { expect, test } from "@playwright/test";
 
 const fixture = "http://127.0.0.1:54329";
 
-test("quick add retains failed input, supports a short viewport, and token text contrast", async ({ page, request }, info) => {
+test("the task dialog retains failed input, supports a short viewport, and token text contrast", async ({ page, request }, info) => {
   await request.post(`${fixture}/__test/reset`);
   const account = await (await request.post(`${fixture}/auth/v1/signup`, { data: { email: "accessibility@example.test", password: "Test-password-123!" } })).json();
   await page.goto(`/auth/confirm?type=signup&token_hash=${account.id}`);
-  await page.goto("/settings"); // The phone dashboard itself has no quick-add button.
-  const trigger = page.getByRole("button", { name: "빠른 추가", exact: true }).filter({ visible: true }).first();
-  await trigger.click();
+  await page.getByRole("button", { name: "+ 자세히 추가" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("기록 종류").selectOption({ label: "새 할 일" });
   await dialog.getByLabel("제목", { exact: true }).fill("실패해도 유지할 입력");
   await page.route(`${fixture}/rest/v1/tasks**`, (route) => route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ message: "Fixture write rejected" }) }));
   await dialog.getByRole("button", { name: "저장", exact: true }).click();

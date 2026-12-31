@@ -14,7 +14,7 @@ export interface TaskSaveResult {
 
 /**
  * Writes a task and keeps its linked calendar event (events.source_task_id) in sync,
- * the same contract TaskManager and QuickAddModal follow.
+ * the same contract TaskManager follows.
  */
 export async function saveTask(supabase: SupabaseClient, userId: string, task: Task, isNew: boolean): Promise<TaskSaveResult> {
   const editable = {
@@ -23,12 +23,11 @@ export async function saveTask(supabase: SupabaseClient, userId: string, task: T
     status: task.status,
     priority: task.priority,
     category: task.category,
-    project_id: emptyStringToNull(task.projectId),
     due_date: task.dueDate,
     due_time: emptyStringToNull(task.dueTime),
   };
   const result = isNew
-    ? await supabase.from("tasks").upsert({ id: task.id, user_id: userId, ...editable }, { onConflict: "id" })
+    ? await supabase.from("tasks").upsert({ id: task.id, user_id: userId, ...editable, ...(task.goalId ? { goal_id: task.goalId } : {}) }, { onConflict: "id" })
     : await supabase.from("tasks").update(editable).eq("id", task.id).eq("user_id", userId);
   if (result.error) {
     console.error("Failed to save task", result.error);

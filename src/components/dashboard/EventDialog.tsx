@@ -3,9 +3,9 @@
 import { useId, useState, type FormEvent } from "react";
 import { Modal } from "@/components/common/Modal";
 import { DEFAULT_EVENT_CATEGORY, type EventInput } from "@/lib/events";
+import { categoryChoices, defaultCategory } from "@/lib/preferences";
+import { usePreferences } from "@/lib/usePreferences";
 import type { CalendarEvent } from "@/lib/types";
-
-const CATEGORY_SUGGESTIONS = ["일정", "수업", "약속", "시험", "여행", "개인"];
 
 interface EventDialogProps {
   event: CalendarEvent | null;
@@ -18,6 +18,7 @@ interface EventDialogProps {
 
 export function EventDialog({ event, defaultDate, onClose, onSave, onDelete }: EventDialogProps) {
   const id = useId();
+  const { categories } = usePreferences();
   const [draft, setDraft] = useState<EventInput>(() => ({
     title: event?.title ?? "",
     description: event?.description ?? "",
@@ -25,7 +26,7 @@ export function EventDialog({ event, defaultDate, onClose, onSave, onDelete }: E
     endDate: event?.endDate ?? event?.date ?? defaultDate,
     startTime: event?.startTime.slice(0, 5) ?? "",
     endTime: event?.endTime.slice(0, 5) ?? "",
-    category: event?.category ?? DEFAULT_EVENT_CATEGORY,
+    category: event?.category ?? defaultCategory(categories.map((item) => item.name), DEFAULT_EVENT_CATEGORY),
   }));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -56,7 +57,7 @@ export function EventDialog({ event, defaultDate, onClose, onSave, onDelete }: E
         <div className="field"><label htmlFor={`${id}-start-time`}>{multiDay ? "첫날 시작 시간" : "시작 시간"} <small>(선택)</small></label><input id={`${id}-start-time`} type="time" className="input" value={draft.startTime} onChange={(change) => update("startTime", change.target.value)} /></div>
         <div className="field"><label htmlFor={`${id}-end-time`}>{multiDay ? "마지막 날 종료 시간" : "종료 시간"} <small>(선택)</small></label><input id={`${id}-end-time`} type="time" className="input" value={draft.endTime} onChange={(change) => update("endTime", change.target.value)} /></div>
       </div>
-      <div className="field"><label htmlFor={`${id}-category`}>카테고리</label><input id={`${id}-category`} className="input" list={`${id}-categories`} value={draft.category} maxLength={20} onChange={(change) => update("category", change.target.value)} /><datalist id={`${id}-categories`}>{CATEGORY_SUGGESTIONS.map((category) => <option key={category} value={category} />)}</datalist></div>
+      <div className="field"><label htmlFor={`${id}-category`}>카테고리</label><select id={`${id}-category`} className="input" value={draft.category} onChange={(change) => update("category", change.target.value)}>{categoryChoices(categories, draft.category).map((category) => <option key={category} value={category}>{category}</option>)}</select></div>
       <div className="field"><label htmlFor={`${id}-memo`}>메모 <small>(선택)</small></label><textarea id={`${id}-memo`} className="input" rows={3} value={draft.description} onChange={(change) => update("description", change.target.value)} /></div>
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="form-actions">

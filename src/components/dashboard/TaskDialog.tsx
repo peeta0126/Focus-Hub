@@ -2,7 +2,8 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { Modal } from "@/components/common/Modal";
-import { TASK_CATEGORIES } from "@/lib/taskCategories";
+import { categoryChoices, defaultCategory } from "@/lib/preferences";
+import { usePreferences } from "@/lib/usePreferences";
 import type { Priority, Task } from "@/lib/types";
 
 export interface TaskDraft {
@@ -25,10 +26,11 @@ interface TaskDialogProps {
 
 export function TaskDialog({ task, defaultDate, onClose, onSave, onDelete }: TaskDialogProps) {
   const id = useId();
+  const { categories: known } = usePreferences();
   const [draft, setDraft] = useState<TaskDraft>(() => ({
     title: task?.title ?? "",
     description: task?.description ?? "",
-    category: task?.category ?? "개인",
+    category: task?.category ?? defaultCategory(known.map((item) => item.name), "개인"),
     priority: task?.priority ?? "medium",
     dueDate: task?.dueDate || defaultDate,
     dueTime: task?.dueTime?.slice(0, 5) ?? "",
@@ -36,7 +38,7 @@ export function TaskDialog({ task, defaultDate, onClose, onSave, onDelete }: Tas
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const update = <K extends keyof TaskDraft>(key: K, value: TaskDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
-  const categories: string[] = (TASK_CATEGORIES as readonly string[]).includes(draft.category) ? [...TASK_CATEGORIES] : [draft.category, ...TASK_CATEGORIES];
+  const categories = categoryChoices(known, draft.category);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

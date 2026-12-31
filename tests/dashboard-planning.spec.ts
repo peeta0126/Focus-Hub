@@ -48,7 +48,7 @@ test("tasks are added, edited and deleted from the dashboard", async ({ page, re
 test("a multi-day event is added from the calendar and is drawn once across its days", async ({ page, request }, info) => {
   const calendar = page.locator(".weekly-card");
   await calendar.getByRole("button", { name: "월간", exact: true }).click();
-  await calendar.getByRole("button", { name: "+ 이 날에 일정 추가" }).click();
+  await page.locator(".tasks-card").getByRole("button", { name: "+ 이 날에 일정 추가" }).click();
   const dialog = page.getByRole("dialog");
   // Tuesday to Thursday of the week holding the 15th: always one row of the visible month.
   const [year, month] = (await dialog.getByLabel("시작일").inputValue()).split("-").map(Number);
@@ -86,7 +86,7 @@ test("a multi-day event is added from the calendar and is drawn once across its 
     await expect(nextDay.locator(".day-head")).toHaveAttribute("aria-pressed", "true");
   }
 
-  await calendar.locator(".calendar-detail-item", { hasText: "3일 여행" }).click();
+  await page.locator(".tasks-card .calendar-detail-item", { hasText: "3일 여행" }).click();
   await expect(page.getByRole("dialog").getByLabel("종료일")).toHaveValue(end);
   page.once("dialog", (confirm) => confirm.accept());
   await page.getByRole("dialog").getByRole("button", { name: "삭제", exact: true }).click();

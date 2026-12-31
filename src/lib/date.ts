@@ -115,19 +115,6 @@ export function getTaskDueDateTime(
   return new Date(instant);
 }
 
-export function isDueWithinHours(
-  dueDate: string,
-  dueTime: string | undefined,
-  timeZone: string,
-  hours: number,
-  now: Date = new Date(),
-): boolean {
-  const dueAt = getTaskDueDateTime(dueDate, dueTime, timeZone);
-  if (!dueAt || hours <= 0) return false;
-  const remaining = dueAt.getTime() - now.getTime();
-  return remaining > 0 && remaining < hours * 60 * 60 * 1000;
-}
-
 /** "11월 30일 월요일" for a YYYY-MM-DD string. */
 export function formatKoreanDateLabel(dateString: string): string {
   const [year, month, day] = dateString.split("-").map(Number);

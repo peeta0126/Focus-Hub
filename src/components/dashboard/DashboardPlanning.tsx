@@ -2,22 +2,26 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Toast, type ToastTone } from "@/components/common/Toast";
 import { getLocalDateString } from "@/lib/date";
-import { writeEvent, type EventInput } from "@/lib/events";
+import { eventCoversDate, writeEvent, type EventInput } from "@/lib/events";
 import { createClient } from "@/lib/supabase/client";
 import { deleteTask, saveTask, setTaskStatus } from "@/lib/tasks";
-import type { CalendarEvent, Task } from "@/lib/types";
+import type { CalendarEvent, Task, TaskStatus } from "@/lib/types";
 import { createUuid } from "@/lib/uuid";
+import { DayPanel } from "./DayPanel";
 import { DeleteEventsDialog } from "./DeleteEventsDialog";
 import { EventDialog } from "./EventDialog";
 import { OrganizeDialog } from "./OrganizeDialog";
 import { itemSaveTitle, type OrganizedItem, type OrganizeResponse } from "@/lib/organize";
 import { SmartInput } from "./SmartInput";
+import { CategoryEditor, type CategoryRenames } from "@/components/preferences/CategoryEditor";
+import { defaultCategory } from "@/lib/preferences";
+import { usePreferences } from "@/lib/usePreferences";
 import { TaskDialog, type TaskDraft } from "./TaskDialog";
-import { TodayTasks } from "./TodayTasks";
-import { WeeklyCalendar } from "./WeeklyCalendar";
+import { OpenTasks } from "./OpenTasks";
+import { WeeklyCalendar, type CalendarSelection } from "./WeeklyCalendar";
 
 type Session = { supabase: SupabaseClient; userId: string } | { error: string };
 type TaskEditor = { task: Task | null; defaultDate: string };
@@ -56,17 +60,29 @@ async function getSession(): Promise<Session> {
 }
 
 interface DashboardPlanningProps {
+  /** Unfinished tasks of any date, oldest first. */
   initialTasks: Task[];
+  /** `initialTasks` stops at the dashboard's limit. */
+  moreTasks: boolean;
   events: CalendarEvent[];
   upcoming: CalendarEvent[];
   calendarTasks: Task[];
   timeZone: string;
+  /** Cards beside the list of unfinished tasks. */
+  children: ReactNode;
 }
 
 /** Owns the dashboard's task list and calendar so both stay in sync without leaving the page. */
-export function DashboardPlanning({ initialTasks, events, upcoming, calendarTasks, timeZone }: DashboardPlanningProps) {
+export function DashboardPlanning({ initialTasks, moreTasks, events, upcoming, calendarTasks, timeZone, children }: DashboardPlanningProps) {
   const today = getLocalDateString(timeZone);
+  const { categories } = usePreferences();
+  const [editingCategories, setEditingCategories] = useState(false);
   const [tasks, setTasks] = useState(initialTasks);
+  const [day, setDay] = useState<CalendarSelection>({ date: today, events, tasks: calendarTasks, loading: false, failed: false });
+  /** Checks made here, shown at once while the calendar still holds the older rows. */
+  const [checks, setChecks] = useState<Record<string, TaskStatus>>({});
+  const dayTasks = day.tasks.filter((task) => task.dueDate === day.date).map((task) => checks[task.id] ? { ...task, status: checks[task.id] } : task);
+  const dayEvents = day.events.filter((event) => !event.sourceTaskId && eventCoversDate(event, day.date));
   const [taskEditor, setTaskEditor] = useState<TaskEditor | null>(null);
   const [eventEditor, setEventEditor] = useState<EventEditor | null>(null);
   const [review, setReview] = useState<OrganizeResponse | null>(null);
@@ -92,7 +108,7 @@ export function DashboardPlanning({ initialTasks, events, upcoming, calendarTask
   });
 
   const quickAddTask = async (title: string) => {
-    const task: Task = { id: createUuid(), title, description: "", status: "todo", priority: "medium", category: "개인", dueDate: today };
+    const task: Task = { id: createUuid(), title, description: "", status: "todo", priority: "medium", category: defaultCategory(categories.map((item) => item.name), "개인"), dueDate: day.date };
     setTasks((current) => [task, ...current]);
     const session = await getSession();
     const result = "error" in session ? { taskSaved: false, error: session.error } : await saveTask(session.supabase, session.userId, task, true);
@@ -134,11 +150,15 @@ export function DashboardPlanning({ initialTasks, events, upcoming, calendarTask
 
   const toggleTask = async (task: Task) => {
     const status = task.status === "done" ? "todo" : "done";
-    setTasks((current) => current.map((item) => item.id === task.id ? { ...item, status } : item));
+    const apply = (next: Task) => {
+      setChecks((current) => ({ ...current, [next.id]: next.status }));
+      putTask(next);
+    };
+    apply({ ...task, status });
     const session = await getSession();
     const error = "error" in session ? session.error : await setTaskStatus(session.supabase, session.userId, task.id, status);
     if (error) {
-      setTasks((current) => current.map((item) => item.id === task.id ? task : item));
+      apply(task);
       notify(error, "error");
       return;
     }
@@ -276,30 +296,56 @@ export function DashboardPlanning({ initialTasks, events, upcoming, calendarTask
     return null;
   };
 
+  const categoriesSaved = (renames: CategoryRenames) => {
+    setTasks((current) => current.map((task) => renames[task.category] ? { ...task, category: renames[task.category] } : task));
+    if (Object.keys(renames).length) refreshCalendar();
+    notify("카테고리를 저장했어요.");
+  };
+
+  const openEvent = (event: CalendarEvent) => setEventEditor({ event, defaultDate: event.date });
+  const taskActions = { onToggle: toggleTask, onOpen: (task: Task) => setTaskEditor({ task, defaultDate: task.dueDate }), onDelete: removeTask };
   const editingTask = taskEditor?.task ?? null;
   const editingEvent = eventEditor?.event ?? null;
 
   return <>
-    <SmartInput key={inputKey} timeZone={timeZone} onOrganized={handleOrganized} />
-    <TodayTasks
-      tasks={tasks}
-      today={today}
-      onToggle={toggleTask}
-      onQuickAdd={quickAddTask}
-      onOpen={(task) => setTaskEditor({ task, defaultDate: today })}
-      onDelete={removeTask}
-      onCreate={() => setTaskEditor({ task: null, defaultDate: today })}
-    />
-    <WeeklyCalendar
-      events={events}
-      upcoming={upcoming}
-      tasks={calendarTasks}
-      timeZone={timeZone}
-      version={calendarVersion}
-      onAddEvent={(date) => setEventEditor({ event: null, defaultDate: date })}
-      onOpenEvent={(event) => setEventEditor({ event, defaultDate: event.date })}
-      onOpenTask={(task) => setTaskEditor({ task, defaultDate: task.dueDate })}
-    />
+    <div className="dashboard-row dashboard-row-planning">
+      <SmartInput key={inputKey} timeZone={timeZone} onOrganized={handleOrganized} />
+      <DayPanel
+        key={day.date}
+        date={day.date}
+        today={today}
+        events={dayEvents}
+        tasks={dayTasks}
+        upcoming={upcoming}
+        loading={day.loading}
+        failed={day.failed}
+        {...taskActions}
+        onQuickAdd={quickAddTask}
+        onAddEvent={() => setEventEditor({ event: null, defaultDate: day.date })}
+        onOpenEvent={openEvent}
+      />
+      <WeeklyCalendar
+        events={events}
+        tasks={calendarTasks}
+        timeZone={timeZone}
+        version={calendarVersion}
+        onSelect={setDay}
+        onAddEvent={(date) => setEventEditor({ event: null, defaultDate: date })}
+        onOpenEvent={openEvent}
+        onOpenTask={taskActions.onOpen}
+      />
+    </div>
+    <div className="dashboard-row dashboard-row-focus">
+      <OpenTasks
+        tasks={tasks}
+        today={today}
+        more={moreTasks}
+        {...taskActions}
+        onCreate={() => setTaskEditor({ task: null, defaultDate: today })}
+        onEditCategories={() => setEditingCategories(true)}
+      />
+      {children}
+    </div>
     {taskEditor && <TaskDialog
       key={editingTask?.id ?? `new-${taskEditor.defaultDate}`}
       task={editingTask}
@@ -316,6 +362,7 @@ export function DashboardPlanning({ initialTasks, events, upcoming, calendarTask
       onSave={saveEvent}
       onDelete={editingEvent ? () => removeEvent(editingEvent) : undefined}
     />}
+    {editingCategories && <CategoryEditor onClose={() => setEditingCategories(false)} onSaved={categoriesSaved} />}
     {review && <OrganizeDialog result={review} onClose={() => setReview(null)} onRegister={registerReviewed} />}
     {deleteChoices && !review && <DeleteEventsDialog events={deleteChoices} onClose={() => setDeleteChoices(null)} onDelete={deleteChosen} />}
     {toast && <Toast message={toast.message} tone={toast.tone} action={toast.action} onDone={() => setToast(null)} />}

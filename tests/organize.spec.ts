@@ -142,7 +142,7 @@ test("grouped tasks fold into one section on the task card", async ({ page, requ
   await request.post(`${fixture}/rest/v1/tasks`, { headers: { Authorization: `Bearer ${session.access_token}` }, data: titles.map((title) => ({ user_id: session.user.id, title, due_date: "2099-01-01" })) });
   await page.reload();
 
-  const tasks = page.locator(".tasks-card");
+  const tasks = page.locator(".open-tasks");
   const head = tasks.getByRole("button", { name: /별빛타로/ });
   await expect(head).toHaveAttribute("aria-expanded", "false");
   await expect(head).toContainText("3개 남음");

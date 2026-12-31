@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { TASK_CATEGORIES } from "./taskCategories";
+import { DEFAULT_PREFERENCES, defaultCategory } from "./preferences";
+
+export const DEFAULT_CATEGORY_NAMES = DEFAULT_PREFERENCES.categories.map((item) => item.name);
 import type { CalendarEvent } from "./types";
 
 /** Longest paste the organizer accepts, in characters (a long notice or chat still fits). */
@@ -92,7 +94,7 @@ function validTime(value: string | null): string | null {
 }
 
 /** Clean up model or parser output so the preview only ever holds savable values. */
-export function normalizeItems(items: OrganizedItem[]): OrganizedItem[] {
+export function normalizeItems(items: OrganizedItem[], categories = DEFAULT_CATEGORY_NAMES): OrganizedItem[] {
   return items.flatMap((item) => {
     const title = item.title.replace(/\s+/g, " ").trim().slice(0, 100);
     if (!title) return [];
@@ -104,8 +106,8 @@ export function normalizeItems(items: OrganizedItem[]): OrganizedItem[] {
     const date = validDate(item.date);
     const endDate = item.kind === "event" && date ? validDate(item.endDate) : null;
     const category = item.kind === "task"
-      ? ((TASK_CATEGORIES as readonly string[]).includes(item.category) ? item.category : "개인")
-      : (item.category.trim().slice(0, 20) || "일정");
+      ? (categories.includes(item.category) ? item.category : defaultCategory(categories, "개인"))
+      : (item.category.trim().slice(0, 20) || defaultCategory(categories, "일정"));
     return [{
       ...item,
       title,

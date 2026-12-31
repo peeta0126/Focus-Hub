@@ -54,6 +54,21 @@ export function eventCoversDate(event: Pick<CalendarEvent, "date" | "endDate">, 
   return event.date <= date && date <= eventLastDate(event);
 }
 
+function shortDate(date: string) {
+  return `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
+}
+
+/** When an event takes place; `withDate` names the day too, for lists that span several days. */
+export function eventTime(event: CalendarEvent, withDate = false): string {
+  const start = event.startTime.slice(0, 5);
+  const end = event.endTime.slice(0, 5);
+  if (event.endDate) return `${shortDate(event.date)}${start ? ` ${start}` : ""} – ${shortDate(eventLastDate(event))}${end ? ` ${end}` : ""}`;
+  if (withDate) return `${shortDate(event.date)}${start ? ` ${start}` : ""}`;
+  if (start && end) return `${start} – ${end}`;
+  if (start) return start;
+  return end ? `종료 ${end}` : "시간 미정";
+}
+
 export interface EventSpan {
   event: CalendarEvent;
   /** First and last column in the row, both inclusive. */

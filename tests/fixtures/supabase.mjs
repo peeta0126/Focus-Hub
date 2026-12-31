@@ -9,7 +9,7 @@ const tables = Object.fromEntries(["notes", "tasks", "events", "projects", "goal
 function defaults(table) {
   const common = { id: randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), description: "" };
   const values = {
-    notes: { content: "", tags: [], category: "메모" }, tasks: { status: "todo", priority: "medium", category: "개인", due_time: null, project_id: null },
+    notes: { content: "", tags: [], category: "메모" }, tasks: { status: "todo", priority: "medium", category: "개인", due_time: null, project_id: null, goal_id: null },
     events: { source_task_id: null, start_time: null, end_time: null, category: "일정" },
     projects: { status: "planning", progress: 0, thumbnail: null, start_date: null, due_date: null, github_url: null, deploy_url: null, memo: "" },
     goals: { status: "active", progress: 0, category: "개인", icon: "◎" }, habits: { active: true, frequency: "daily", target_count: 1, icon: "✓" },
@@ -72,7 +72,10 @@ createServer(async (req, res) => {
   if (url.pathname === "/auth/v1/user") {
     userLookups++;
     if (!user) return fail("bad_jwt", "Unauthorized", 401);
-    if (req.method === "PUT") user.password = body.password;
+    if (req.method === "PUT") {
+      if (body.password) user.password = body.password;
+      if (body.data) user.user_metadata = { ...user.user_metadata, ...body.data };
+    }
     return send(200, user);
   }
   if (url.pathname === "/auth/v1/logout") return send(204);
@@ -84,6 +87,7 @@ createServer(async (req, res) => {
       const rows = tables[table];
       const owned = rows.filter((row) => row.user_id === user.id && [...url.searchParams].every(([key, value]) => {
         if (["select", "order", "limit", "on_conflict"].includes(key)) return true;
+        if (value === "not.is.null") return row[key] != null;
         const dot = value.indexOf("."); const operator = value.slice(0, dot); const target = value.slice(dot + 1);
         const actual = String(row[key]);
         if (operator === "eq") return actual === target;
@@ -115,6 +119,7 @@ createServer(async (req, res) => {
           rows.splice(rows.indexOf(row), 1);
           if (table === "tasks") tables.events = tables.events.filter((event) => event.source_task_id !== row.id);
           if (table === "projects") tables.tasks.forEach((task) => { if (task.project_id === row.id) task.project_id = null; });
+          if (table === "goals") tables.tasks.forEach((task) => { if (task.goal_id === row.id) task.goal_id = null; });
         });
         return send(204);
       }

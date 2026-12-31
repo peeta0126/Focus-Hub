@@ -42,17 +42,16 @@
 :root[data-character] .card { border: 1.5px solid var(--border); border-radius: 24px 21px 26px 20px / 21px 25px 20px 24px; }
 :root[data-character] .modal { border: 2px solid var(--pencil); border-radius: 26px 22px 28px 21px / 22px 27px 21px 25px; }
 :root[data-character] .toast { border: 1.5px solid var(--pencil); border-radius: 18px 15px 19px 14px / 15px 18px 14px 17px; }
-:root[data-character] :is(.button, .input, .card-action, .detail-add, .sidebar-create) { border-radius: 15px 13px 16px 12px / 13px 16px 12px 15px; }
+:root[data-character] :is(.button, .input, .card-action) { border-radius: 15px 13px 16px 12px / 13px 16px 12px 15px; }
 :root[data-character] .nav-link { border-radius: 14px 12px 15px 11px / 12px 15px 11px 14px; }
 :root[data-character] .button.primary { font-weight: 400; }
-:root[data-character] :is(.button, .card-action, .detail-add) { font-weight: 400; }
+:root[data-character] :is(.button, .card-action) { font-weight: 400; }
 
 /* Navigation */
 :root[data-character] .sidebar { background: var(--sky); border-right: 0; }
 :root[data-character] .sidebar :is(.nav-label, .nav-link, .brand-caption, .sidebar-note) { color: var(--text-secondary); }
 :root[data-character] .sidebar .nav-link.active { background: var(--surface); color: var(--accent); }
 :root[data-character] .sidebar .nav-link:hover { background: color-mix(in srgb, var(--surface) 60%, transparent); }
-:root[data-character] .sidebar-create { background: var(--surface); }
 :root[data-character] .sidebar-footer { border-color: transparent; }
 :root[data-character] :is(.topbar, .mobile-header) { background: var(--sky); border-bottom: 0; }
 :root[data-character] :is(.topbar, .mobile-header)::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% - 15px); height: 30px; background: var(--art-edge) repeat-x; pointer-events: none; }
@@ -65,17 +64,16 @@
 :root[data-character] .mobile-nav-icon svg { display: none; }
 :root[data-character] .mobile-nav-icon::before { content: ""; width: 26px; height: 26px; background: currentColor; mask: var(--art-icon) center / contain no-repeat; }
 [data-icon="home"] { --art-icon: url("/assets/themes/v1/icons/home.svg"); }
-[data-icon="project"] { --art-icon: url("/assets/themes/v1/icons/proj.svg"); }
+[data-icon="tasks"] { --art-icon: url("/assets/themes/v1/icons/tasks.svg"); }
 [data-icon="habit"] { --art-icon: url("/assets/themes/v1/icons/habit.svg"); }
 [data-icon="note"] { --art-icon: url("/assets/themes/v1/icons/note.svg"); }
 [data-icon="more"] { --art-icon: url("/assets/themes/v1/icons/more.svg"); }
 
 /* Checkboxes drawn in pencil */
 :root[data-character] .task-check { font-size: 0; }
-:root[data-character] .task-check::before, :root[data-character] .task-check:hover::before { width: 28px; height: 28px; border: 0; border-radius: 0; background: var(--art-check) center / contain no-repeat; }
+:root[data-character] .task-check::before { width: 28px; height: 28px; border: 0; border-radius: 0; background: var(--art-check) center / contain no-repeat; }
+:root[data-character] .task-check:hover::before { background-color: var(--accent-soft); border-radius: 46% 54% 50% 50%; }
 :root[data-character] :is(.task-row.done, .task-data-row.is-done) .task-check::before { background-image: var(--art-checked); }
-:root[data-character] .check-list input { appearance: none; width: 28px; height: 28px; background: var(--art-check) center / contain no-repeat; }
-:root[data-character] .check-list input:checked { background-image: var(--art-checked); }
 
 /* Dashboard header: a colored band from the title down to the input, with the character leaning on the input. */
 .mascot, .intro-account { display: none; }
@@ -114,27 +112,23 @@
 :root[data-character] .day-column.selected .day-head { background: var(--art-day) center / 48px 58px no-repeat; }
 :root[data-character] .event-block { border-left: 0; border-radius: 9px 7px 10px 8px / 8px 10px 7px 9px; }
 :root[data-character] :is(button.week-bar, .month-item) { border-radius: 9px 7px 10px 8px / 8px 10px 7px 9px; }
-:root[data-character] button.week-bar { --week-tint: var(--accent-soft); }
 :root[data-character] .event-block strong { font-weight: 400; }
-:root[data-character] .month-bar { color: var(--text); }
 :root[data-character] :is(.calendar-segmented, .calendar-navigation button) { border-color: transparent; background: var(--surface-secondary); }
 :root[data-character] .calendar-segmented button.active { background: var(--surface); font-weight: 400; }
-:root[data-character] .calendar-detail { margin-top: 8px; padding-top: 8px; border-top: 0; }
 :root[data-character] .calendar-detail-list { grid-template-columns: 1fr; gap: 0; margin-top: 4px; }
 :root[data-character] .calendar-detail-item { min-height: 44px; padding: 0; background: transparent; border: 0; }
 :root[data-character] .calendar-detail-item > span { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-:root[data-character] .calendar-detail-list b { font-size: 17px; font-weight: 400; padding: 0 6px 1px; background: var(--art-marker) left calc(100% - 3px) / 100% 14px no-repeat; }
+:root[data-character] .calendar-detail-list b { position: relative; isolation: isolate; font-size: 17px; font-weight: 400; padding: 0 6px 1px; }
+:root[data-character] .calendar-detail-list b::before { content: ""; position: absolute; z-index: -1; inset: auto 0 3px; height: 14px; background: color-mix(in srgb, var(--hl, var(--accent)) 38%, transparent); mask: var(--art-marker) center / 100% 100% no-repeat; }
 :root[data-character] .calendar-detail-item:hover b { color: var(--accent); }
 :root[data-character] .calendar-detail-list small { flex: none; font-size: 14px; }
-:root[data-character] .calendar-detail-list p { font-size: 14px; }
 :root[data-character] .detail-marker { display: none; }
-:root[data-character] .detail-add { border-color: transparent; }
 
 /* Tasks */
 :root[data-character] .task-row { min-height: 44px; border-bottom: 0; }
 :root[data-character] .task-main { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 :root[data-character] .task-main strong { font-size: 17px; font-weight: 400; }
-:root[data-character] .task-row.done .task-main strong { text-decoration: none; }
+:root[data-character] .day-section h3 { font-size: 15px; font-weight: 400; }
 :root[data-character] .task-meta { flex: none; font-size: 14px; }
 :root[data-character] .task-category, :root[data-character] .priority:not(.high) { display: none; }
 :root[data-character] .task-group { border-bottom: 0; }
@@ -149,12 +143,17 @@
 :root[data-character] .habit small { font-size: 14px; color: var(--text); }
 :root[data-character] .habit i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-@media (min-width: 768px) and (max-width: 1023px) {
-  :root[data-character] .intro-action { display: none; }
-}
+:root[data-character] .fill-shape::before, :root[data-character] .fill-shape::after { inset: 0; border: 0; border-radius: 0; background: var(--art-stamp) center / contain no-repeat; }
+:root[data-character] .fill-shape::after { background-image: var(--art-stamped); /* The drawing leaves a margin above and below. */ clip-path: inset(calc(14% + var(--empty) * .68) 0 0 0); }
+:root[data-character] .habit-record-check { border: 0; background: var(--art-check) center / contain no-repeat; font-size: 0; width: 26px; height: 26px; }
+:root[data-character] .habit-record-list > div.done .habit-record-check { background: var(--art-checked) center / contain no-repeat; }
+:root[data-character] .habit-record-list > div { grid-template-columns: 26px 24px minmax(0, 1fr) auto; }
+:root[data-character] .habit-day { border-radius: 14px 12px 15px 11px / 12px 15px 11px 14px; }
+:root[data-character] .habit-day.today { border-color: var(--accent); box-shadow: none; }
+
 @media (max-width: 767px) {
   :root[data-character] .page-wrap { padding-inline: max(20px, env(safe-area-inset-right)); }
-  :root[data-character] body:has(.dashboard-page) .mobile-header, :root[data-character] body:has(.dashboard-page) .fab { display: none; }
+  :root[data-character] body:has(.dashboard-page) .mobile-header { display: none; }
   :root[data-character] .dashboard-page { padding-top: calc(16px + env(safe-area-inset-top)); }
   :root[data-character] .dashboard-overview { display: none; }
   /* The character stands beside the text, so the header is at least as tall as the character. */
@@ -183,11 +182,10 @@
   :root[data-character] .weekly-card .calendar-navigation button { min-width: 34px; padding: 0 4px; background: transparent; font-size: 13px; }
   :root[data-character] .weekly-card .calendar-header-actions { order: 2; margin-left: auto; }
   :root[data-character] .weekly-card .calendar-add { display: none; }
-  :root[data-character] .tasks-card .card-meta { display: none; }
-  :root[data-character] .tasks-card .card-action { border-color: transparent; padding-right: 0; }
+  :root[data-character] .card-action { border-color: transparent; padding-right: 0; }
   :root[data-character] .card-header { margin-bottom: 6px; }
-  :root[data-character] .tasks-card .task-list { max-height: none; }
-  :root[data-character] .tasks-card .filter-tabs, :root[data-character] .task-row-actions { display: none; }
+  :root[data-character] .task-row-actions { display: none; }
+  :root[data-character] .open-tasks .filter-tabs { margin-inline: 0; padding-inline: 0; }
   :root[data-character] .task-row { gap: 6px; }
   :root[data-character] .task-check { width: 40px; flex-basis: 40px; margin-left: -6px; }
   :root[data-character] .habit-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; }

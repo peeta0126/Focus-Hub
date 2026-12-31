@@ -1,5 +1,5 @@
 import { addDaysToDateString } from "./date";
-import { normalizeItems, type OrganizedItem } from "./organize";
+import { DEFAULT_CATEGORY_NAMES, normalizeItems, type OrganizedItem } from "./organize";
 
 /**
  * Free, offline organizer: finds dates and times with patterns and sorts each line
@@ -135,7 +135,6 @@ function cleanTitle(rest: string, fallback: string) {
 function taskCategory(line: string) {
   if (/시험|자격증|필기|실기|토익|토플|컴활|정처기|오픽/.test(line)) return "시험";
   if (/과제|레포트|리포트|숙제|제출/.test(line)) return "과제";
-  if (/프로젝트|개발|배포|코딩|포트폴리오/.test(line)) return "프로젝트";
   return "개인";
 }
 
@@ -192,7 +191,7 @@ function toItem(line: string, today: string, group: string): OrganizedItem {
   };
 }
 
-export function parseWithRules(text: string, today: string): OrganizedItem[] {
+export function parseWithRules(text: string, today: string, categories = DEFAULT_CATEGORY_NAMES): OrganizedItem[] {
   const lines: ListLine[] = text.split(/\r?\n/)
     .map((raw) => ({ text: cleanLine(raw), sub: BULLET.test(raw) || /^\s{2,}\S/.test(raw), marked: NUMBERED.test(raw) || BULLET.test(raw) }))
     .filter((line) => !isNoise(line.text));
@@ -204,7 +203,7 @@ export function parseWithRules(text: string, today: string): OrganizedItem[] {
       kind: "note", title: lines[0]?.text.slice(0, 40) ?? "붙여넣은 메모", group: "", suggested: true,
       date: null, endDate: null, startTime: null, endTime: null, category: "메모", priority: "medium",
       memo: lines.map((line) => line.text).join("\n"),
-    }]);
+    }], categories);
   }
 
   const items: OrganizedItem[] = [];
@@ -218,5 +217,5 @@ export function parseWithRules(text: string, today: string): OrganizedItem[] {
     group = cleanTitle(heading.rest, line.text);
     if (heading.date) items.push(toItem(line.text, today, ""));
   });
-  return normalizeItems(items);
+  return normalizeItems(items, categories);
 }

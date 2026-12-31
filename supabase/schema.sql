@@ -68,6 +68,26 @@ create table if not exists public.goals (
   updated_at timestamptz not null default now()
 );
 
+-- A task can be a step of one of the same user's goals.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'goals_id_user_id_key' and conrelid = 'public.goals'::regclass) then
+    alter table public.goals add constraint goals_id_user_id_key unique (id, user_id);
+  end if;
+end $$;
+
+alter table public.tasks add column if not exists goal_id uuid;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'tasks_goal_id_fkey' and conrelid = 'public.tasks'::regclass) then
+    alter table public.tasks add constraint tasks_goal_id_fkey
+      foreign key (goal_id, user_id) references public.goals (id, user_id) on delete set null (goal_id);
+  end if;
+end $$;
+
+create index if not exists tasks_goal_id_idx on public.tasks (goal_id) where goal_id is not null;
+
 create table if not exists public.daily_goals (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,

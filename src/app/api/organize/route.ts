@@ -5,6 +5,7 @@ import { fetchEventsOverlapping } from "@/lib/events";
 import { looksLikeDeletion, ORGANIZE_MAX_LENGTH, validDate, type DeletionRequest, type OrganizeResponse } from "@/lib/organize";
 import { DEFAULT_ORGANIZE_MODEL, matchEventsWithAI, organizeWithAI, searchWithAI } from "@/lib/organize-ai";
 import { parseWithRules } from "@/lib/organize-rules";
+import { readPreferences } from "@/lib/preferences";
 import { createClient } from "@/lib/supabase/server";
 
 /** Seconds the host lets this route run; a web search takes far longer than plain sorting. */
@@ -62,8 +63,9 @@ export async function POST(request: Request) {
   if (text.length > ORGANIZE_MAX_LENGTH) return fail(`한 번에 ${ORGANIZE_MAX_LENGTH.toLocaleString()}자까지 정리할 수 있어요.`, 400);
 
   const timeZone = safeTimeZone(body.timeZone);
+  const categories = readPreferences(user.user_metadata).categories.map((item) => item.name);
   const today = getLocalDateString(timeZone);
-  const withRules = (notice: string) => NextResponse.json({ items: parseWithRules(text, today), source: "rules", notice } satisfies OrganizeResponse);
+  const withRules = (notice: string) => NextResponse.json({ items: parseWithRules(text, today, categories), source: "rules", notice } satisfies OrganizeResponse);
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (body.search === true) {
@@ -85,7 +87,7 @@ export async function POST(request: Request) {
 
   try {
     const model = process.env.OPENAI_MODEL || DEFAULT_ORGANIZE_MODEL;
-    const { items, deletions } = await organizeWithAI(text, today, timeZone, apiKey, model);
+    const { items, deletions } = await organizeWithAI(text, today, timeZone, apiKey, model, categories);
     if (!deletions.length) return NextResponse.json({ items, source: "ai" } satisfies OrganizeResponse);
     deleting = true;
     const removal = await findRemoval(supabase, user.id, deletions, today, apiKey, model);

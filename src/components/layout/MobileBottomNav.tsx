@@ -7,7 +7,7 @@ import { Icon, type IconName } from "@/components/common/Icon";
 
 const items: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "홈", icon: "home" },
-  { href: "/projects", label: "프로젝트", icon: "project" },
+  { href: "/tasks", label: "할 일", icon: "tasks" },
   { href: "/habits", label: "습관", icon: "habit" },
   { href: "/notes", label: "노트", icon: "note" },
   { href: "/more", label: "더보기", icon: "more" },

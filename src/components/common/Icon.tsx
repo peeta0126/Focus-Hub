@@ -1,9 +1,16 @@
 import type { SVGProps } from "react";
 
-export type IconName = "home" | "tasks" | "calendar" | "habit" | "more" | "search" | "bell" | "settings" | "sun" | "moon" | "system" | "plus" | "clock" | "note" | "target" | "chevron-left" | "chevron-right" | "project" | "code" | "bookmark" | "panel";
+export type IconName = "home" | "tasks" | "calendar" | "habit" | "more" | "search" | "bell" | "settings" | "sun" | "moon" | "system" | "plus" | "clock" | "note" | "target" | "chevron-left" | "chevron-right" | "code" | "bookmark" | "panel" | "book" | "star" | "heart" | "film" | "cart" | "plane" | "wallet" | "edit";
 
 const paths: Record<IconName, React.ReactNode> = {
-  project: <><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></>,
+  book: <><path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2Z" /><path d="M12 6v14" /></>,
+  star: <path d="m12 3 2.8 5.7 6.2.9-4.500 4.4 1.1 6.2L12 17.300l-5.600 2.900 1.100-6.200L3 9.600l6.200-.900Z" />,
+  heart: <path d="M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20Z" />,
+  film: <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="m10 9 5 3-5 3Z" /></>,
+  cart: <><path d="M3 4h2l2.500 11h10L20 7H6" /><circle cx="9" cy="19.500" r="1.300" /><circle cx="16" cy="19.500" r="1.300" /></>,
+  plane: <path d="m3 12 18-8-6 17-3.500-7Zm8.500 2L21 4" />,
+  wallet: <><rect x="3" y="6" width="18" height="13" rx="3" /><path d="M3 10h18M15.500 14.500h2" /></>,
+  edit: <path d="M4 20h4L19 9l-4-4L4 16Zm9-13 4 4" />,
   code: <path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-14-2 18" />,
   bookmark: <path d="M6 3h12v18l-6-4-6 4Z" />,
   panel: <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" /></>,

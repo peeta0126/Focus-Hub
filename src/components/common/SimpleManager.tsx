@@ -17,6 +17,11 @@ export type SimpleField = { key: string; label: string; type?: "text" | "textare
 
 interface SimpleManagerProps {
   table: string;
+  /** What one record is called; defaults to the table's usual word. */
+  entityLabel?: string;
+  /** Keeps only these rows. Must be stable between renders. */
+  include?: (row: Record<string, unknown>) => boolean;
+  colorOf?: (category: string) => string | undefined;
   initial: SimpleEntity[];
   fields: SimpleField[];
   emptyText: string;
@@ -29,8 +34,8 @@ interface SimpleManagerProps {
   mobileTimeline?: boolean;
 }
 
-export function SimpleManager({ table, initial, fields, emptyText, renderMeta, toDatabase, cardMode = false, detailBase, isItemLocked, lockedItemMessage, mobileTimeline = false }: SimpleManagerProps) {
-  const entityLabel = ({ events: "일정", goals: "목표", habits: "습관", cs_study_logs: "학습 기록", resources: "자료" } as Record<string, string>)[table] ?? "항목";
+export function SimpleManager({ table, entityLabel: label, include, colorOf, initial, fields, emptyText, renderMeta, toDatabase, cardMode = false, detailBase, isItemLocked, lockedItemMessage, mobileTimeline = false }: SimpleManagerProps) {
+  const entityLabel = label ?? ({ events: "일정", goals: "목표", habits: "습관", cs_study_logs: "학습 기록", resources: "자료" } as Record<string, string>)[table] ?? "항목";
   const [items, setItems] = useState(initial);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -65,7 +70,7 @@ export function SimpleManager({ table, initial, fields, emptyText, renderMeta, t
       }
       setError("");
       setLoading(false);
-      setItems((data ?? []).map((source) => {
+      setItems((data ?? []).filter((row) => !include || include(row)).map((source) => {
         const row = source as Record<string, unknown>;
         const entity: SimpleEntity = { id: String(row.id), title: String(row.title), description: String(row.description ?? row.key_points ?? "") };
         fields.forEach((field) => {
@@ -82,7 +87,7 @@ export function SimpleManager({ table, initial, fields, emptyText, renderMeta, t
         return entity;
       }));
     });
-  }, [fields, table]);
+  }, [fields, include, table]);
 
   const close = useCallback(() => { setOpen(false); setEditing(null); }, []);
   const save = async (form: FormData) => {
@@ -147,7 +152,7 @@ export function SimpleManager({ table, initial, fields, emptyText, renderMeta, t
 
   return <>
     {error && <p className="field-error" role="alert">{error}</p>}
-    {mobileTimeline && <section className="planner-workspace"><div className="planner-search search-wrap"><input className="input" aria-label="일정 검색" placeholder="일정 제목이나 내용 검색" value={query} onChange={(event) => setQuery(event.target.value)} /></div><CalendarPicker selected={selectedDate} onSelect={setSelectedDate} items={visible.map((item) => ({ date: String(item.eventDate), title: item.title }))} /><div className="planner-agenda card card-pad"><div className="card-header"><div><span className="eyebrow">DAILY AGENDA</span><h2 className="card-title">{dateLabel}</h2></div><span className="count-badge">{timelineItems.length}개</span></div><div className="mobile-timeline">{timelineItems.map((item) => <article key={item.id} className="timeline-row"><time>{String(item.startTime || "종일").slice(0, 5)}</time><div className="timeline-card"><div><strong>{item.title}</strong><p>{String(item.startTime || "시간 미정").slice(0, 5)}{item.endTime ? ` – ${String(item.endTime).slice(0, 5)}` : ""}</p>{isItemLocked?.(item) && <Link className="linked-task-hint" href="/tasks">할 일에서 수정 →</Link>}</div><RowActions onEdit={() => { setEditing(item); setOpen(true); }} onRemove={() => remove(item)} disabled={isItemLocked?.(item) ?? false} disabledMessage={lockedItemMessage} /></div></article>)}{loading ? <LoadingSkeleton /> : timelineItems.length === 0 && <div className="timeline-empty">이 날의 일정이 비어 있어요.</div>}</div><button type="button" className="mobile-planner-add" onClick={() => { setEditing(null); setOpen(true); }}>＋ <span>새 일정 추가</span></button></div></section>}
+    {mobileTimeline && <section className="planner-workspace"><div className="planner-search search-wrap"><input className="input" aria-label="일정 검색" placeholder="일정 제목이나 내용 검색" value={query} onChange={(event) => setQuery(event.target.value)} /></div><CalendarPicker selected={selectedDate} onSelect={setSelectedDate} items={visible.map((item) => ({ date: String(item.eventDate), title: item.title, color: colorOf?.(String(item.category ?? "")) }))} /><div className="planner-agenda card card-pad"><div className="card-header"><div><span className="eyebrow">DAILY AGENDA</span><h2 className="card-title">{dateLabel}</h2></div><span className="count-badge">{timelineItems.length}개</span></div><div className="mobile-timeline">{timelineItems.map((item) => <article key={item.id} className="timeline-row"><time>{String(item.startTime || "종일").slice(0, 5)}</time><div className="timeline-card"><div><strong>{item.title}</strong><p>{String(item.startTime || "시간 미정").slice(0, 5)}{item.endTime ? ` – ${String(item.endTime).slice(0, 5)}` : ""}</p>{isItemLocked?.(item) && <Link className="linked-task-hint" href="/tasks">할 일에서 수정 →</Link>}</div><RowActions onEdit={() => { setEditing(item); setOpen(true); }} onRemove={() => remove(item)} disabled={isItemLocked?.(item) ?? false} disabledMessage={lockedItemMessage} /></div></article>)}{loading ? <LoadingSkeleton /> : timelineItems.length === 0 && <div className="timeline-empty">이 날의 일정이 비어 있어요.</div>}</div><button type="button" className="mobile-planner-add" onClick={() => { setEditing(null); setOpen(true); }}>＋ <span>새 일정 추가</span></button></div></section>}
     <div className={mobileTimeline ? "planner-all-items" : undefined}><div className="toolbar"><div className="search-wrap"><input className="input" aria-label="검색" placeholder="제목이나 내용 검색" value={query} onChange={(event) => setQuery(event.target.value)} /></div><button type="button" className="button primary" onClick={() => { setEditing(null); setOpen(true); }}>＋ 새 {entityLabel}</button></div>
     <div className={cardMode ? "section-grid" : "card content-card data-list"}>
       {visible.map((item) => cardMode ? <article className="card entity-card" key={item.id}>
@@ -155,10 +160,10 @@ export function SimpleManager({ table, initial, fields, emptyText, renderMeta, t
         <h3>{detailBase ? <Link href={`${detailBase}/${item.id}`}>{item.title}</Link> : item.title}</h3><p>{item.description}</p>
         {typeof item.progress === "number" && <div className="progress-track"><div className="progress-fill" style={{ width: `${item.progress}%` }} /></div>}
         <div className="entity-meta"><span>{renderMeta(item)}</span><RowActions onEdit={() => { setEditing(item); setOpen(true); }} onRemove={() => remove(item)} disabled={isItemLocked?.(item) ?? false} disabledMessage={lockedItemMessage} /></div>
-      </article> : <article className="data-row" key={item.id}><div className="data-main"><strong>{item.title}</strong><p>{item.description || renderMeta(item)}</p></div><span className="status-pill">{renderMeta(item)}</span><RowActions onEdit={() => { setEditing(item); setOpen(true); }} onRemove={() => remove(item)} disabled={isItemLocked?.(item) ?? false} disabledMessage={lockedItemMessage} /></article>)}
+      </article> : <article className="data-row" key={item.id}><div className="data-main"><strong>{/^https?:\/\//.test(String(item.url ?? "")) ? <a href={String(item.url)} target="_blank" rel="noreferrer">{item.title}</a> : item.title}</strong><p>{item.description || renderMeta(item)}</p></div>{renderMeta(item) && <span className="status-pill">{renderMeta(item)}</span>}<RowActions onEdit={() => { setEditing(item); setOpen(true); }} onRemove={() => remove(item)} disabled={isItemLocked?.(item) ?? false} disabledMessage={lockedItemMessage} /></article>)}
       {loading ? <LoadingSkeleton /> : visible.length === 0 && <div className="empty-state"><div><span>✦</span>{emptyText}</div></div>}
     </div></div>
-    <Modal open={open} title={editing ? `${entityLabel} 수정` : `새 ${entityLabel}`} onClose={close}><form className="form-grid" action={save}>{error && <p className="field-error" role="alert">{error}</p>}{fields.map((field) => { const defaultValue = editing?.[field.key] ?? (mobileTimeline && field.key === "eventDate" ? selectedDate : ""); return field.type === "hidden" ? <input key={field.key} name={field.key} type="hidden" defaultValue={String(defaultValue)} /> : <div className="field" key={field.key}><label htmlFor={`entity-${field.key}`}>{field.label}</label>{field.type === "textarea" ? <textarea id={`entity-${field.key}`} className="input" name={field.key} defaultValue={String(defaultValue)} required={field.required} /> : field.type === "select" ? <select id={`entity-${field.key}`} className="input" name={field.key} defaultValue={String(editing?.[field.key] ?? field.options?.[0] ?? "")}>{field.options?.map((option) => <option key={option} value={option}>{({ active: "진행 중", paused: "보류", completed: "완료", daily: "매일", weekly: "매주", true: "즐겨찾기", false: "일반" } as Record<string, string>)[option] ?? option}</option>)}</select> : field.type === "emoji" ? <EmojiField id={`entity-${field.key}`} name={field.key} initialValue={String(defaultValue)} options={field.options ?? []} required={field.required} /> : <input id={`entity-${field.key}`} className="input" name={field.key} type={field.type ?? "text"} defaultValue={String(defaultValue)} required={field.required} min={field.type === "number" ? 0 : undefined} max={field.key === "progress" ? 100 : undefined} />}</div>; })}<div className="form-actions"><button type="button" className="button" onClick={close}>취소</button><button className="button primary">저장</button></div></form></Modal>
+    <Modal open={open} title={editing ? `${entityLabel} 수정` : `새 ${entityLabel}`} onClose={close}><form className="form-grid" action={save}>{error && <p className="field-error" role="alert">{error}</p>}{fields.map((field) => { const defaultValue = editing?.[field.key] ?? (mobileTimeline && field.key === "eventDate" ? selectedDate : ""); return field.type === "hidden" ? <input key={field.key} name={field.key} type="hidden" defaultValue={String(defaultValue)} /> : <div className="field" key={field.key}><label htmlFor={`entity-${field.key}`}>{field.label}</label>{field.type === "textarea" ? <textarea id={`entity-${field.key}`} className="input" name={field.key} defaultValue={String(defaultValue)} required={field.required} /> : field.type === "select" ? <select id={`entity-${field.key}`} className="input" name={field.key} defaultValue={String(editing?.[field.key] ?? field.options?.[0] ?? "")}>{(editing?.[field.key] && !field.options?.includes(String(editing[field.key])) ? [String(editing[field.key]), ...(field.options ?? [])] : field.options)?.map((option) => <option key={option} value={option}>{({ active: "진행 중", paused: "보류", completed: "완료", daily: "매일", weekly: "매주", true: "즐겨찾기", false: "일반" } as Record<string, string>)[option] ?? option}</option>)}</select> : field.type === "emoji" ? <EmojiField id={`entity-${field.key}`} name={field.key} initialValue={String(defaultValue)} options={field.options ?? []} required={field.required} /> : <input id={`entity-${field.key}`} className="input" name={field.key} type={field.type ?? "text"} defaultValue={String(defaultValue)} required={field.required} min={field.type === "number" ? 0 : undefined} max={field.key === "progress" ? 100 : undefined} />}</div>; })}<div className="form-actions"><button type="button" className="button" onClick={close}>취소</button><button className="button primary">저장</button></div></form></Modal>
     {toast && <Toast message={toast} onDone={() => setToast("")} />}
   </>;
 }

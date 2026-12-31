@@ -5,7 +5,7 @@ import { Icon } from "./Icon";
 import { formatMonthLabel, getCalendarRange, getDateRangeStrings, shiftMonth, type CalendarView } from "@/lib/calendar";
 import { addDaysToDateString, getLocalDateString } from "@/lib/date";
 
-export function CalendarPicker({ selected, onSelect, items }: { selected: string; onSelect: (date: string) => void; items: { date: string; title: string }[] }) {
+export function CalendarPicker({ selected, onSelect, items }: { selected: string; onSelect: (date: string) => void; items: { date: string; title: string; color?: string }[] }) {
   const [view, setView] = useState<CalendarView>("month");
   const dates = getDateRangeStrings(getCalendarRange(selected, view));
   const labels = view === "month" ? ["일", "월", "화", "수", "목", "금", "토"] : ["월", "화", "수", "목", "금", "토", "일"];
@@ -15,7 +15,7 @@ export function CalendarPicker({ selected, onSelect, items }: { selected: string
     <div className="picker-weekdays" aria-hidden="true">{labels.map((label) => <span key={label}>{label}</span>)}</div>
     <div className="picker-grid">{dates.map((date) => {
       const entries = items.filter((item) => item.date === date);
-      return <button type="button" key={date} className={`picker-day${date === selected ? " selected" : ""}${date === today ? " today" : ""}${date.slice(0, 7) !== selected.slice(0, 7) ? " outside" : ""}`} onClick={() => onSelect(date)} aria-pressed={date === selected} aria-label={`${date}, 일정 ${entries.length}개`}><span className="picker-number">{Number(date.slice(-2))}</span><span className="picker-entries" aria-hidden="true">{entries.slice(0, 2).map((entry, index) => <span key={index}>{entry.title}</span>)}{entries.length > 2 && <small>+{entries.length - 2}개</small>}</span>{entries.length > 0 && <span className="picker-dot" aria-hidden="true" />}</button>;
+      return <button type="button" key={date} className={`picker-day${date === selected ? " selected" : ""}${date === today ? " today" : ""}${date.slice(0, 7) !== selected.slice(0, 7) ? " outside" : ""}`} onClick={() => onSelect(date)} aria-pressed={date === selected} aria-label={`${date}, 일정 ${entries.length}개`}><span className="picker-number">{Number(date.slice(-2))}</span><span className="picker-entries" aria-hidden="true">{entries.slice(0, 2).map((entry, index) => <span key={index} data-hl={entry.color}>{entry.title}</span>)}{entries.length > 2 && <small>+{entries.length - 2}개</small>}</span>{entries.length > 0 && <span className="picker-dot" aria-hidden="true" />}</button>;
     })}</div>
   </section>;
 }
