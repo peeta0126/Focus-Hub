@@ -11,10 +11,10 @@ import "../../collection.css";
 
 const initial: SimpleEntity[] = [];
 const fields: SimpleField[] = [
-  { key: "title", label: "제목", required: true },
+  { key: "title", label: "제목", required: true, placeholder: "제목 입력" },
   { key: "description", label: "내용", type: "textarea" },
-  { key: "url", label: "링크 (선택)", type: "url" },
-  { key: "tags", label: "태그 (쉼표 구분)" },
+  { key: "url", label: "링크", type: "url", more: true },
+  { key: "tags", label: "태그", placeholder: "쉼표로 나눠 입력", more: true },
 ];
 
 /** A page the person added to the library: a list of titled records. */

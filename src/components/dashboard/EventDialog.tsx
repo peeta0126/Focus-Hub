@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { ChoiceField, MoreFields } from "@/components/common/fields";
 import { Modal } from "@/components/common/Modal";
 import { DEFAULT_EVENT_CATEGORY, type EventInput } from "@/lib/events";
 import { categoryChoices, defaultCategory } from "@/lib/preferences";
@@ -18,7 +19,7 @@ interface EventDialogProps {
 
 export function EventDialog({ event, defaultDate, onClose, onSave, onDelete }: EventDialogProps) {
   const id = useId();
-  const { categories } = usePreferences();
+  const { categories, colorOf } = usePreferences();
   const [draft, setDraft] = useState<EventInput>(() => ({
     title: event?.title ?? "",
     description: event?.description ?? "",
@@ -48,7 +49,7 @@ export function EventDialog({ event, defaultDate, onClose, onSave, onDelete }: E
 
   return <Modal open title={event ? "일정 수정" : "새 일정"} onClose={onClose}>
     <form className="form-grid" onSubmit={submit} noValidate>
-      <div className="field"><label htmlFor={`${id}-title`}>일정 이름</label><input id={`${id}-title`} className="input" value={draft.title} maxLength={100} onChange={(change) => update("title", change.target.value)} placeholder="일정 이름 입력" /></div>
+      <div className="field field-title"><label htmlFor={`${id}-title`}>일정 이름</label><input id={`${id}-title`} className="input" value={draft.title} maxLength={100} onChange={(change) => update("title", change.target.value)} placeholder="일정 이름 입력" /></div>
       <div className="form-row-2">
         <div className="field"><label htmlFor={`${id}-start`}>시작일</label><input id={`${id}-start`} type="date" className="input" value={draft.date} onChange={(change) => setStartDate(change.target.value)} /></div>
         <div className="field"><label htmlFor={`${id}-end`}>종료일</label><input id={`${id}-end`} type="date" className="input" value={draft.endDate} min={draft.date} onChange={(change) => update("endDate", change.target.value)} /></div>
@@ -57,8 +58,10 @@ export function EventDialog({ event, defaultDate, onClose, onSave, onDelete }: E
         <div className="field"><label htmlFor={`${id}-start-time`}>{multiDay ? "첫날 시작 시간" : "시작 시간"} <small>(선택)</small></label><input id={`${id}-start-time`} type="time" className="input" value={draft.startTime} onChange={(change) => update("startTime", change.target.value)} /></div>
         <div className="field"><label htmlFor={`${id}-end-time`}>{multiDay ? "마지막 날 종료 시간" : "종료 시간"} <small>(선택)</small></label><input id={`${id}-end-time`} type="time" className="input" value={draft.endTime} onChange={(change) => update("endTime", change.target.value)} /></div>
       </div>
-      <div className="field"><label htmlFor={`${id}-category`}>카테고리</label><select id={`${id}-category`} className="input" value={draft.category} onChange={(change) => update("category", change.target.value)}>{categoryChoices(categories, draft.category).map((category) => <option key={category} value={category}>{category}</option>)}</select></div>
-      <div className="field"><label htmlFor={`${id}-memo`}>메모 <small>(선택)</small></label><textarea id={`${id}-memo`} className="input" rows={3} value={draft.description} onChange={(change) => update("description", change.target.value)} /></div>
+      <ChoiceField label="카테고리" value={draft.category} onChange={(value) => update("category", value)} options={categoryChoices(categories, draft.category).map((name) => ({ value: name, label: name, hl: colorOf(name) }))} />
+      <MoreFields label="메모" filled={Boolean(event?.description)}>
+        <div className="field"><label htmlFor={`${id}-memo`}>메모</label><textarea id={`${id}-memo`} className="input" rows={3} value={draft.description} onChange={(change) => update("description", change.target.value)} /></div>
+      </MoreFields>
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="form-actions">
         {onDelete && <button type="button" className="button danger form-delete" onClick={onDelete}>삭제</button>}

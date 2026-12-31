@@ -10,7 +10,6 @@
     "test:auth": "playwright test"
   },
   "dependencies": {
-    "@hookform/resolvers": "latest",
     "@supabase/ssr": "latest",
     "@supabase/supabase-js": "latest",
     "date-fns": "latest",
@@ -18,7 +17,6 @@
     "openai": "^7.82.1",
     "react": "latest",
     "react-dom": "latest",
-    "react-hook-form": "latest",
     "zod": "latest"
   },
   "devDependencies": {

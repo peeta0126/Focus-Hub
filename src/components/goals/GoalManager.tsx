@@ -2,13 +2,14 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useId, useState, type FormEvent } from "react";
+import { DateField } from "@/components/common/fields";
 import { FillShapes } from "@/components/common/FillShape";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
 import { Modal } from "@/components/common/Modal";
 import { Toast, type ToastTone } from "@/components/common/Toast";
 import { TaskDialog, type TaskDraft } from "@/components/dashboard/TaskDialog";
 import { TaskRow } from "@/components/dashboard/TaskRow";
-import { emptyStringToNull, getLocalDateString } from "@/lib/date";
+import { addDaysToDateString, emptyStringToNull, getLocalDateString } from "@/lib/date";
 import { byTargetDate, daysLeftLabel, fetchSteps, mapGoal, type Step } from "@/lib/goals";
 import { defaultCategory } from "@/lib/preferences";
 import { createClient } from "@/lib/supabase/client";
@@ -210,8 +211,8 @@ function GoalDialog({ goal, onClose, onSave }: { goal: Goal | null; onClose: () 
   };
   return <Modal open title={goal ? "목표 수정" : "새 목표"} onClose={onClose}>
     <form className="form-grid" onSubmit={submit} noValidate>
-      <div className="field"><label htmlFor={`${id}-title`}>목표 이름</label><input id={`${id}-title`} className="input" value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} placeholder="목표 입력" /></div>
-      <div className="field"><label htmlFor={`${id}-date`}>목표일 <small>(선택)</small></label><input id={`${id}-date`} type="date" className="input" value={date} onChange={(event) => setDate(event.target.value)} /></div>
+      <div className="field field-title"><label htmlFor={`${id}-title`}>목표 이름</label><input id={`${id}-title`} className="input" value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} placeholder="목표 입력" /></div>
+      <DateField label={<>언제까지 <small>(선택)</small></>} value={date} onChange={setDate} picks={[["한 달 뒤", 30], ["세 달 뒤", 90], ["반년 뒤", 180]].map(([label, days]) => ({ label: String(label), date: addDaysToDateString(getLocalDateString(), Number(days)) }))} />
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="form-actions"><button type="button" className="button" onClick={onClose}>취소</button><button type="submit" className="button primary" disabled={saving}>{saving ? "저장 중…" : "저장"}</button></div>
     </form>

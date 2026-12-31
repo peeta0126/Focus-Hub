@@ -1,46 +1,20 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
+import { useEffect, useMemo, useState } from "react";
 import { LoadingSkeleton } from "@/components/common/LoadingSkeleton";
-import { Modal } from "@/components/common/Modal";
 import { Toast } from "@/components/common/Toast";
-import { emptyStringToNull, getLocalDateString } from "@/lib/date";
+import { TaskDialog, type TaskDraft } from "@/components/dashboard/TaskDialog";
+import { getLocalDateString } from "@/lib/date";
 import { createClient } from "@/lib/supabase/client";
-import { categoryChoices, defaultCategory } from "@/lib/preferences";
+import { saveTask } from "@/lib/tasks";
 import { usePreferences } from "@/lib/usePreferences";
 import type { Task } from "@/lib/types";
 import { createUuid } from "@/lib/uuid";
 
-const schema = z.object({
-  title: z.string().min(1, "제목을 입력해주세요.").max(100),
-  description: z.string(),
-  status: z.enum(["todo", "in_progress", "done"]),
-  priority: z.enum(["low", "medium", "high"]),
-  category: z.string().min(1),
-  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "마감일을 선택해주세요."),
-  dueTime: z.string(),
-});
-
-type Values = z.infer<typeof schema>;
-
-const createDefaults = (category = "개인"): Values => ({
-  title: "",
-  description: "",
-  status: "todo",
-  priority: "medium",
-  category,
-  dueDate: getLocalDateString(),
-  dueTime: "",
-});
-
 const statusLabel = { todo: "할 일", in_progress: "진행 중", done: "완료" };
 const priorityLabel = { low: "낮음", medium: "보통", high: "높음" };
 export function TaskManager({ initialOpen = false }: { initialOpen?: boolean }) {
-  const { categories, colorOf } = usePreferences();
-  const usualCategory = defaultCategory(categories.map((item) => item.name), "개인");
+  const { colorOf } = usePreferences();
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Task[]>([]);
   const [query, setQuery] = useState("");
@@ -50,11 +24,6 @@ export function TaskManager({ initialOpen = false }: { initialOpen?: boolean }) 
   const [open, setOpen] = useState(initialOpen);
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<Values>({
-    resolver: zodResolver(schema),
-    defaultValues: createDefaults(),
-  });
-
   useEffect(() => {
     const supabase = createClient();
     if (!supabase) { console.error("Supabase is not configured"); queueMicrotask(() => { setLoading(false); setError("데이터베이스 연결 설정을 확인해주세요."); }); return; }
@@ -98,74 +67,24 @@ export function TaskManager({ initialOpen = false }: { initialOpen?: boolean }) 
     [items, query, sort, status],
   );
 
-  const close = useCallback(() => {
-    setOpen(false);
-    setEditing(null);
-    reset(createDefaults(usualCategory));
-  }, [reset, usualCategory]);
+  const close = () => { setOpen(false); setEditing(null); };
 
-  const startEdit = (task: Task) => {
-    setEditing(task);
-    reset({
-      title: task.title,
-      description: task.description ?? "",
-      status: task.status,
-      priority: task.priority,
-      category: task.category,
-      dueDate: task.dueDate,
-      dueTime: task.dueTime ?? "",
-    });
-    setOpen(true);
-  };
-
-  const save = async (values: Values) => {
-    const task: Task = { ...(editing ?? { id: createUuid() }), ...values, dueTime: values.dueTime || undefined };
-    const previousItems = items;
-    setItems((current) => editing
-      ? current.map((item) => item.id === editing.id ? task : item)
-      : [task, ...current]);
+  /** The status is not asked for: the checkbox sets it, and an edit keeps it. */
+  const save = async (draft: TaskDraft) => {
+    const task: Task = { ...(editing ?? { id: createUuid(), status: "todo" as const }), ...draft, dueTime: draft.dueTime || undefined };
     const supabase = createClient();
-    if (!supabase) { setItems(previousItems); setError("데이터베이스 연결 설정을 확인해주세요."); return; }
+    if (!supabase) return "데이터베이스 연결 설정을 확인해주세요.";
     const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) { setItems(previousItems); setLoading(false); setError("로그인 정보를 확인하지 못했습니다."); return; }
-    const editable = {
-      title: task.title,
-      description: task.description,
-      status: task.status,
-      priority: task.priority,
-      category: task.category,
-      due_date: task.dueDate,
-      due_time: emptyStringToNull(task.dueTime),
-    };
-    const result = editing
-      ? await supabase.from("tasks").update(editable).eq("id", task.id).eq("user_id", user.id)
-      : await supabase.from("tasks").insert({ id: task.id, user_id: user.id, ...editable });
-    if (result.error) {
-      console.error("Failed to save task", result.error);
-      setItems(previousItems);
-      setError("할 일을 저장하지 못했습니다.");
-      return;
-    }
-    const { error: eventError } = await supabase.from("events").upsert({
-      user_id: user.id,
-      source_task_id: task.id,
-      title: task.title,
-      description: task.description ?? "",
-      event_date: task.dueDate,
-      start_time: emptyStringToNull(task.dueTime),
-      end_time: null,
-      category: task.category,
-    }, { onConflict: "source_task_id" });
-    if (eventError) {
-      console.error("Failed to sync task event", eventError);
-      setEditing(task);
-      setError("할 일은 저장됐지만 플래너 일정 동기화에 실패했습니다. 저장을 다시 눌러 재시도해주세요.");
-      setToast("할 일은 저장됐지만 플래너 일정 동기화에 실패했습니다.");
-      return;
-    }
+    if (authError || !user) return "로그인 정보를 확인하지 못했습니다.";
+    const result = await saveTask(supabase, user.id, task, !editing);
+    if (!result.taskSaved) return result.error;
+    setItems((current) => current.some((item) => item.id === task.id) ? current.map((item) => item.id === task.id ? task : item) : [task, ...current]);
+    // Saved, but not in the calendar yet: stay open so that saving again retries the same task.
+    if (result.error) { setEditing(task); return result.error; }
     setError("");
     setToast(editing ? "할 일을 수정했습니다." : "새 할 일을 추가했습니다.");
     close();
+    return null;
   };
 
   const remove = async (task: Task) => {
@@ -219,20 +138,11 @@ export function TaskManager({ initialOpen = false }: { initialOpen?: boolean }) 
       <select className="input select-compact" value={sort} onChange={(event) => setSort(event.target.value)} aria-label="정렬"><option value="due">마감순</option><option value="priority">우선순위순</option></select>
     </div>
     <section className="card content-card"><div className="data-list">
-      {visible.map((task) => <article className={`data-row task-data-row ${task.status === "done" ? "is-done" : ""}`} key={task.id}><button className="task-check" onClick={() => toggle(task)} aria-pressed={task.status === "done"} aria-label={`${task.title} 완료 상태 변경`}>{task.status === "done" ? "✓" : ""}</button><div className="data-main"><strong><span className="highlighted" data-hl={colorOf(task.category)}>{task.title}</span></strong><p><span aria-hidden="true">◷</span> {task.dueDate} {task.dueTime || "시간 미정"}</p></div><span className={`priority ${task.priority}`}>{priorityLabel[task.priority]}</span><span className="status-pill">{statusLabel[task.status]}</span><div className="row-actions"><button className="row-action" onClick={() => startEdit(task)} aria-label={`${task.title} 수정`}>✎</button><button className="row-action danger" onClick={() => remove(task)} aria-label={`${task.title} 삭제`}>×</button></div></article>)}
+      {visible.map((task) => <article className={`data-row task-data-row ${task.status === "done" ? "is-done" : ""}`} key={task.id}><button className="task-check" onClick={() => toggle(task)} aria-pressed={task.status === "done"} aria-label={`${task.title} 완료 상태 변경`}>{task.status === "done" ? "✓" : ""}</button><div className="data-main"><strong><span className="highlighted" data-hl={colorOf(task.category)}>{task.title}</span></strong><p><span aria-hidden="true">◷</span> {task.dueDate} {task.dueTime || "시간 미정"}</p></div><span className={`priority ${task.priority}`}>{priorityLabel[task.priority]}</span><span className="status-pill">{statusLabel[task.status]}</span><div className="row-actions"><button className="row-action" onClick={() => { setEditing(task); setOpen(true); }} aria-label={`${task.title} 수정`}>✎</button><button className="row-action danger" onClick={() => remove(task)} aria-label={`${task.title} 삭제`}>×</button></div></article>)}
       {loading ? <LoadingSkeleton label="할 일을 불러오는 중" /> : visible.length === 0 && <div className="empty-state"><div><span>☾</span>조건에 맞는 할 일이 없어요.</div></div>}
     </div></section>
-    <button type="button" className="mobile-add-task" onClick={() => { setEditing(null); reset(createDefaults(usualCategory)); setOpen(true); }}>＋ <span>새 할 일 추가</span></button>
-    <Modal open={open} title={editing ? "할 일 수정" : "새 할 일"} onClose={close}>
-      <form className="form-grid" onSubmit={handleSubmit(save)}>{error && <p className="field-error" role="alert">{error}</p>}
-        <div className="field"><label htmlFor="title">제목</label><input id="title" className="input" {...register("title")} />{errors.title && <small className="field-error">{errors.title.message}</small>}</div>
-        <div className="field"><label htmlFor="description">설명</label><textarea id="description" className="input" {...register("description")} /></div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}><div className="field"><label htmlFor="status">상태</label><select id="status" className="input" {...register("status")}><option value="todo">할 일</option><option value="in_progress">진행 중</option><option value="done">완료</option></select></div><div className="field"><label htmlFor="priority">우선순위</label><select id="priority" className="input" {...register("priority")}><option value="low">낮음</option><option value="medium">보통</option><option value="high">높음</option></select></div></div>
-        <div className="field"><label htmlFor="category">카테고리</label><select id="category" className="input" {...register("category")}>{categoryChoices(categories, editing?.category).map((category) => <option key={category} value={category}>{category}</option>)}</select></div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}><div className="field"><label htmlFor="dueDate">마감일</label><input id="dueDate" type="date" className="input" required aria-invalid={Boolean(errors.dueDate)} {...register("dueDate")} />{errors.dueDate && <small className="field-error">{errors.dueDate.message}</small>}</div><div className="field"><label htmlFor="dueTime">마감 시간</label><input id="dueTime" type="time" className="input" {...register("dueTime")} /></div></div>
-        <div className="form-actions"><button type="button" className="button" onClick={close}>취소</button><button className="button primary" disabled={isSubmitting}>저장</button></div>
-      </form>
-    </Modal>
+    <button type="button" className="mobile-add-task" onClick={() => { setEditing(null); setOpen(true); }}>＋ <span>새 할 일 추가</span></button>
+    {open && <TaskDialog task={editing} defaultDate={getLocalDateString()} onClose={close} onSave={save} />}
     {toast && <Toast message={toast} onDone={() => setToast("")} />}
   </>;
 }

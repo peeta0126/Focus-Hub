@@ -30,7 +30,8 @@ test("tasks are added, edited and deleted from the dashboard", async ({ page, re
   await tasks.getByText("대시보드에서 추가").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("제목").fill("수정한 할 일");
-  await dialog.getByLabel("우선순위").selectOption("high");
+  await dialog.getByText("시간, 우선순위, 메모 더 적기").click();
+  await dialog.getByRole("radio", { name: "높음" }).check();
   await dialog.getByRole("button", { name: "저장", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(tasks.getByText("수정한 할 일")).toBeVisible();

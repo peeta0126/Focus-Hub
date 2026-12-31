@@ -117,9 +117,9 @@ input[type="checkbox"] { accent-color: var(--accent); }
 html.modal-open, html.modal-open body { overflow: hidden; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #03060dd1; padding: 24px; }
 .modal { width: min(540px, 100%); max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; box-shadow: var(--overlay-shadow); animation: dialog-enter var(--motion) ease-out; }
-.modal-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
+.modal-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; }
 .modal-head h2 { font-size: 18px; margin: 0; letter-spacing: -.03em; }
-.modal .form-actions { position: sticky; bottom: -24px; background: var(--surface); padding-block: 16px; border-top: 1px solid var(--border); z-index: 2; }
+.modal .form-actions { position: sticky; bottom: -24px; background: var(--surface); padding-block: 16px; z-index: 2; }
 .modal .form-actions .button { min-width: 88px; }
 .sheet-handle { display: none; }
 @keyframes dialog-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
@@ -253,3 +253,48 @@ html.modal-open, html.modal-open body { overflow: hidden; }
 .fill-shape::after { border-color: var(--accent); background: var(--accent); clip-path: inset(var(--empty) 0 0 0); }
 .fill-shape.none::after { display: none; }
 .fill-shapes { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+
+/* Forms in dialogs read like a page of a planner: writing sits on a line, choices are all in view. */
+.category-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--hl, var(--border)); }
+.modal-mascot { display: none; }
+.modal .close-button { border-color: transparent; background: transparent; font-size: 24px; line-height: 1; }
+.modal .form-actions .button:not(.primary):not(.danger) { border-color: transparent; background: transparent; }
+.modal .field > .input:not(textarea) { min-height: 42px; padding: 4px 2px; border: 0; border-bottom: 2px solid var(--border); border-radius: 0; background: transparent; }
+.modal .field > .input:focus { outline: 0; border-color: var(--accent); }
+.modal .field-title > .input:not(textarea) { min-height: 48px; font-size: 20px; }
+.modal .field > textarea.input { min-height: 98px; padding: 0 2px; border: 0; border-radius: 0; line-height: 32px; background: repeating-linear-gradient(transparent 0 30px, var(--border) 30px 32px) local; }
+.modal .field > textarea.input:focus { background-image: repeating-linear-gradient(transparent 0 30px, color-mix(in srgb, var(--accent) 60%, var(--surface)) 30px 32px); }
+.field-group { display: grid; gap: 10px; min-width: 0; }
+.form-grid:has(> .half) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-grid:has(> .half) > :not(.half) { grid-column: 1 / -1; }
+.choice-field { margin: 0; padding: 0; border: 0; }
+.choice-field legend, .field-label { margin-bottom: 8px; padding: 0; color: var(--subtext); font-size: 13px; font-weight: 600; }
+.field-label { margin: 0; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice, .field label.choice { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 6px 16px; border: 1.5px solid var(--border); border-radius: 999px; background: transparent; color: var(--text); font-size: 15px; font-weight: 400; cursor: pointer; }
+.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choice:hover { border-color: var(--accent); }
+.choice.choice:has(:checked), .choice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.choice.choice[data-hl]:has(:checked) { border-color: var(--hl); background: color-mix(in srgb, var(--hl) 28%, var(--surface)); }
+.choice:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toggle-choice { justify-self: start; }
+.toggle-choice:not(:has(:checked)) { color: var(--subtext); }
+.stepper { display: inline-flex; align-items: center; gap: 6px; justify-self: start; }
+.stepper button { width: 44px; height: 44px; padding: 0; border: 1.5px solid var(--border); border-radius: 50%; background: transparent; font-size: 20px; line-height: 1; }
+.stepper button:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+.stepper input { width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 24px; text-align: right; appearance: textfield; }
+.stepper input::-webkit-inner-spin-button { display: none; }
+.stepper span { margin-right: 10px; }
+.emoji-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.emoji-option { width: 46px; height: 46px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: var(--surface-secondary); color: var(--text); font-size: 21px; line-height: 1; text-align: center; }
+.emoji-option:hover { border-color: var(--border); }
+.emoji-option.active { border-color: var(--accent); background: var(--accent-soft); }
+.emoji-own { width: 64px; border-radius: 999px; }
+.emoji-own::placeholder { color: var(--subtext); font-size: 14px; }
+.more-fields > summary { display: inline-flex; align-items: center; min-height: 40px; color: var(--accent); font-size: 14px; cursor: pointer; list-style: none; }
+.more-fields > summary::-webkit-details-marker { display: none; }
+.more-fields > summary::before { content: "+"; margin-right: 6px; font-size: 18px; line-height: 1; }
+.more-fields[open] > summary { display: none; }
+.more-fields > .form-grid { padding-top: 4px; }
+.modal :is(.editor-row, .organize-item) .input:not(textarea) { padding-inline: 2px; border: 0; border-bottom: 2px solid var(--border); border-radius: 0; background: transparent; }
+.modal :is(.editor-row, .organize-item) .input:focus { outline: 0; border-color: var(--accent); }

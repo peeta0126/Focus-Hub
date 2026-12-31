@@ -270,7 +270,6 @@ button.task-main:hover strong { color: var(--accent); }
   .dashboard-grid .weekly-card { padding-inline: 8px; }
   .weekly-card .calendar-header, .weekly-card .calendar-navigation { margin-inline: 8px; }
 }
-.category-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--hl, var(--border)); }
 .filter-tabs .filter-edit { display: grid; place-items: center; width: 36px; padding: 0; }
 .filter-tabs .filter-edit svg { width: 16px; height: 16px; }
 .day-section + .day-section { margin-top: 14px; }

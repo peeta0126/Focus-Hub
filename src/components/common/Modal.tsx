@@ -14,7 +14,7 @@ export function Modal({ open, title, onClose, children }: { open: boolean; title
     const shell = document.querySelector<HTMLElement>(".main-area");
     const sidebar = document.querySelector<HTMLElement>(".sidebar");
     const nav = document.querySelector<HTMLElement>(".mobile-nav");
-    const background = [shell, sidebar, nav, document.querySelector<HTMLElement>(".fab")].filter((element): element is HTMLElement => !!element);
+    const background = [shell, sidebar, nav].filter((element): element is HTMLElement => !!element);
     const previousInert = background.map((element) => element.inert);
     background.forEach((element) => { element.inert = true; });
     const focusable = () => Array.from(dialog.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]') ?? []).filter((element) => element.getClientRects().length);
@@ -43,7 +43,7 @@ export function Modal({ open, title, onClose, children }: { open: boolean; title
     <div className="modal-backdrop" role="presentation" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
       <section ref={dialog} className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="sheet-handle" aria-hidden="true" />
-        <div className="modal-head"><h2 id={titleId}>{title}</h2><button type="button" className="close-button" onClick={onClose} aria-label="닫기">×</button></div>
+        <div className="modal-head"><span className="modal-mascot body" aria-hidden="true" /><span className="modal-mascot paws" aria-hidden="true" /><h2 id={titleId}>{title}</h2><button type="button" className="close-button" onClick={onClose} aria-label="닫기">×</button></div>
         {children}
       </section>
     </div>, document.body

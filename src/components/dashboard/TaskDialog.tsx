@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { ChoiceField, DateField, dayPicks, MoreFields } from "@/components/common/fields";
 import { Modal } from "@/components/common/Modal";
+import { getLocalDateString } from "@/lib/date";
 import { categoryChoices, defaultCategory } from "@/lib/preferences";
 import { usePreferences } from "@/lib/usePreferences";
 import type { Priority, Task } from "@/lib/types";
@@ -26,7 +28,7 @@ interface TaskDialogProps {
 
 export function TaskDialog({ task, defaultDate, onClose, onSave, onDelete }: TaskDialogProps) {
   const id = useId();
-  const { categories: known } = usePreferences();
+  const { categories: known, colorOf } = usePreferences();
   const [draft, setDraft] = useState<TaskDraft>(() => ({
     title: task?.title ?? "",
     description: task?.description ?? "",
@@ -52,16 +54,14 @@ export function TaskDialog({ task, defaultDate, onClose, onSave, onDelete }: Tas
 
   return <Modal open title={task ? "할 일 수정" : "새 할 일"} onClose={onClose}>
     <form className="form-grid" onSubmit={submit} noValidate>
-      <div className="field"><label htmlFor={`${id}-title`}>제목</label><input id={`${id}-title`} className="input" value={draft.title} maxLength={100} onChange={(event) => update("title", event.target.value)} placeholder="할 일 입력" /></div>
-      <div className="form-row-2">
-        <div className="field"><label htmlFor={`${id}-category`}>카테고리</label><select id={`${id}-category`} className="input" value={draft.category} onChange={(event) => update("category", event.target.value)}>{categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></div>
-        <div className="field"><label htmlFor={`${id}-priority`}>우선순위</label><select id={`${id}-priority`} className="input" value={draft.priority} onChange={(event) => update("priority", event.target.value as Priority)}><option value="high">높음</option><option value="medium">보통</option><option value="low">낮음</option></select></div>
-      </div>
-      <div className="form-row-2">
-        <div className="field"><label htmlFor={`${id}-date`}>마감일</label><input id={`${id}-date`} type="date" className="input" value={draft.dueDate} onChange={(event) => update("dueDate", event.target.value)} /></div>
-        <div className="field"><label htmlFor={`${id}-time`}>마감 시간 <small>(선택)</small></label><input id={`${id}-time`} type="time" className="input" value={draft.dueTime} onChange={(event) => update("dueTime", event.target.value)} /></div>
-      </div>
-      <div className="field"><label htmlFor={`${id}-memo`}>메모 <small>(선택)</small></label><textarea id={`${id}-memo`} className="input" rows={3} value={draft.description} onChange={(event) => update("description", event.target.value)} /></div>
+      <div className="field field-title"><label htmlFor={`${id}-title`}>제목</label><input id={`${id}-title`} className="input" value={draft.title} maxLength={100} onChange={(event) => update("title", event.target.value)} placeholder="할 일 입력" /></div>
+      <DateField label="마감일" value={draft.dueDate} onChange={(value) => update("dueDate", value)} picks={dayPicks(getLocalDateString())} />
+      <ChoiceField label="카테고리" value={draft.category} onChange={(value) => update("category", value)} options={categories.map((name) => ({ value: name, label: name, hl: colorOf(name) }))} />
+      <MoreFields label="시간, 우선순위, 메모" filled={Boolean(task?.dueTime || task?.description || (task && task.priority !== "medium"))}>
+        <div className="field"><label htmlFor={`${id}-time`}>마감 시간</label><input id={`${id}-time`} type="time" className="input" value={draft.dueTime} onChange={(event) => update("dueTime", event.target.value)} /></div>
+        <ChoiceField label="우선순위" value={draft.priority} onChange={(value) => update("priority", value as Priority)} options={[{ value: "high", label: "높음" }, { value: "medium", label: "보통" }, { value: "low", label: "낮음" }]} />
+        <div className="field"><label htmlFor={`${id}-memo`}>메모</label><textarea id={`${id}-memo`} className="input" rows={3} value={draft.description} onChange={(event) => update("description", event.target.value)} /></div>
+      </MoreFields>
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="form-actions">
         {onDelete && <button type="button" className="button danger form-delete" onClick={onDelete}>삭제</button>}

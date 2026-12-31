@@ -184,3 +184,6 @@ for name, t in THEMES.items():
 
 for name in NP:
     save(OUT / "icons" / f"{name}.svg", (0, 0, 24, 24), unwrap(nic(name).replace("currentColor", "#000")))
+
+# The line a form field is written on; used as a mask, so it takes any color.
+save(OUT / "icons" / "line.svg", (0, 0, 400, 6), line([(2 + 36 * i, 3 + (0.5 if i % 3 else -0.4)) for i in range(12)], 2.2, "#000", random.Random(21), wob=.6), True)

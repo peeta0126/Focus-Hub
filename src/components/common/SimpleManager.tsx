@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AssetImage } from "./AssetImage";
+import { ChoiceField, MoreFields, StepperField } from "./fields";
 import { Modal } from "./Modal";
 import { Toast } from "./Toast";
 import { createClient } from "@/lib/supabase/client";
@@ -13,7 +14,19 @@ import { LoadingSkeleton } from "./LoadingSkeleton";
 
 export type SimpleValue = string | number | boolean | string[];
 export type SimpleEntity = { id: string; title: string; description: string; [key: string]: SimpleValue };
-export type SimpleField = { key: string; label: string; type?: "text" | "textarea" | "date" | "time" | "number" | "url" | "select" | "emoji" | "hidden"; options?: string[]; required?: boolean };
+export type SimpleField = { key: string; label: string; type?: "text" | "textarea" | "date" | "time" | "number" | "url" | "select" | "toggle" | "emoji" | "hidden"; options?: string[]; required?: boolean;
+  placeholder?: string;
+  /** Value of a new record; choices start at their first option. */
+  initialValue?: string;
+  /** Kept behind "더 적기" unless already filled in. */
+  more?: boolean;
+  /** Counts only. */
+  unit?: string; min?: number; max?: number;
+  /** Asked only while another field has this value. A stored value is kept either way. */
+  showWhen?: { key: string; value: string };
+};
+
+const OPTION_LABEL: Record<string, string> = { daily: "매일", weekly: "매주" };
 
 interface SimpleManagerProps {
   table: string;
@@ -163,15 +176,60 @@ export function SimpleManager({ table, entityLabel: label, include, colorOf, ini
       </article> : <article className="data-row" key={item.id}><div className="data-main"><strong>{/^https?:\/\//.test(String(item.url ?? "")) ? <a href={String(item.url)} target="_blank" rel="noreferrer">{item.title}</a> : item.title}</strong><p>{item.description || renderMeta(item)}</p></div>{renderMeta(item) && <span className="status-pill">{renderMeta(item)}</span>}<RowActions onEdit={() => { setEditing(item); setOpen(true); }} onRemove={() => remove(item)} disabled={isItemLocked?.(item) ?? false} disabledMessage={lockedItemMessage} /></article>)}
       {loading ? <LoadingSkeleton /> : visible.length === 0 && <div className="empty-state"><div><span>✦</span>{emptyText}</div></div>}
     </div></div>
-    <Modal open={open} title={editing ? `${entityLabel} 수정` : `새 ${entityLabel}`} onClose={close}><form className="form-grid" action={save}>{error && <p className="field-error" role="alert">{error}</p>}{fields.map((field) => { const defaultValue = editing?.[field.key] ?? (mobileTimeline && field.key === "eventDate" ? selectedDate : ""); return field.type === "hidden" ? <input key={field.key} name={field.key} type="hidden" defaultValue={String(defaultValue)} /> : <div className="field" key={field.key}><label htmlFor={`entity-${field.key}`}>{field.label}</label>{field.type === "textarea" ? <textarea id={`entity-${field.key}`} className="input" name={field.key} defaultValue={String(defaultValue)} required={field.required} /> : field.type === "select" ? <select id={`entity-${field.key}`} className="input" name={field.key} defaultValue={String(editing?.[field.key] ?? field.options?.[0] ?? "")}>{(editing?.[field.key] && !field.options?.includes(String(editing[field.key])) ? [String(editing[field.key]), ...(field.options ?? [])] : field.options)?.map((option) => <option key={option} value={option}>{({ active: "진행 중", paused: "보류", completed: "완료", daily: "매일", weekly: "매주", true: "즐겨찾기", false: "일반" } as Record<string, string>)[option] ?? option}</option>)}</select> : field.type === "emoji" ? <EmojiField id={`entity-${field.key}`} name={field.key} initialValue={String(defaultValue)} options={field.options ?? []} required={field.required} /> : <input id={`entity-${field.key}`} className="input" name={field.key} type={field.type ?? "text"} defaultValue={String(defaultValue)} required={field.required} min={field.type === "number" ? 0 : undefined} max={field.key === "progress" ? 100 : undefined} />}</div>; })}<div className="form-actions"><button type="button" className="button" onClick={close}>취소</button><button className="button primary">저장</button></div></form></Modal>
+    <Modal open={open} title={editing ? `${entityLabel} 수정` : `새 ${entityLabel}`} onClose={close}><EntityForm fields={fields} editing={editing} selectedDate={mobileTimeline ? selectedDate : undefined} colorOf={colorOf} error={error} onCancel={close} onSave={save} /></Modal>
     {toast && <Toast message={toast} onDone={() => setToast("")} />}
   </>;
 }
 
-function EmojiField({ id, name, initialValue, options, required }: { id: string; name: string; initialValue: string; options: string[]; required?: boolean }) {
-  const [value, setValue] = useState(initialValue);
+interface EntityFormProps {
+  fields: SimpleField[];
+  editing: SimpleEntity | null;
+  selectedDate?: string;
+  colorOf?: (category: string) => string | undefined;
+  error: string;
+  onCancel: () => void;
+  onSave: (form: FormData) => void;
+}
 
-  return <><input id={id} className="input" name={name} value={value} onChange={(event) => setValue(event.target.value)} required={required} /><div className="emoji-options" role="group" aria-label="아이콘 프리셋">{options.map((emoji) => <button key={emoji} type="button" className={`emoji-option${value === emoji ? " active" : ""}`} onClick={() => setValue(emoji)} aria-label={`${emoji} 아이콘 선택`} aria-pressed={value === emoji}>{emoji}</button>)}</div></>;
+/** Asks for what this kind of record needs, each field in the way that suits it. */
+function EntityForm({ fields, editing, selectedDate, colorOf, error, onCancel, onSave }: EntityFormProps) {
+  const stored = (field: SimpleField) => String(editing?.[field.key] ?? (field.key === "eventDate" ? selectedDate : undefined) ?? "");
+  const starting = (field: SimpleField) => stored(field) || (editing ? "" : field.initialValue ?? "") || (field.type === "select" ? field.options?.[0] ?? "" : "");
+  const [picked, setPicked] = useState<Record<string, string>>(() => Object.fromEntries(fields.filter((field) => field.type === "select").map((field) => [field.key, starting(field)])));
+
+  const control = (field: SimpleField, index: number) => {
+    const id = `entity-${field.key}`;
+    const value = starting(field);
+    if (field.type === "hidden" || (field.showWhen && picked[field.showWhen.key] !== field.showWhen.value)) return <input key={field.key} name={field.key} type="hidden" defaultValue={field.type === "number" ? value || String(field.min ?? 0) : value} />;
+    if (field.type === "select") {
+      const options = [...new Set([...(value ? [value] : []), ...(field.options ?? [])])].sort((a, b) => (field.options ?? []).indexOf(a) - (field.options ?? []).indexOf(b));
+      return <ChoiceField key={field.key} label={field.label} name={field.key} value={picked[field.key]} onChange={(next) => setPicked((current) => ({ ...current, [field.key]: next }))} options={options.map((option) => ({ value: option, label: OPTION_LABEL[option] ?? option, hl: colorOf?.(option) }))} />;
+    }
+    if (field.type === "number") return <StepperField key={field.key} label={field.label} name={field.key} unit={field.unit ?? ""} min={field.min ?? 0} max={field.max ?? 99} defaultValue={Number(value) || (field.min ?? 0)} />;
+    if (field.type === "toggle") return <label key={field.key} className="choice toggle-choice"><input type="checkbox" name={field.key} value="true" defaultChecked={value === "true"} /><span>★ {field.label}</span></label>;
+    if (field.type === "emoji") return <EmojiField key={field.key} id={id} name={field.key} label={field.label} initialValue={value} options={field.options ?? []} />;
+    return <div className={`field${index === 0 ? " field-title" : ""}${field.type === "time" ? " half" : ""}`} key={field.key}><label htmlFor={id}>{field.label}</label>{field.type === "textarea"
+      ? <textarea id={id} className="input" name={field.key} rows={3} defaultValue={value} required={field.required} placeholder={field.placeholder} />
+      : <input id={id} className="input" name={field.key} type={field.type ?? "text"} defaultValue={value} required={field.required} placeholder={field.placeholder} />}</div>;
+  };
+
+  const more = fields.filter((field) => field.more);
+  return <form className="form-grid" onSubmit={(event) => { event.preventDefault(); onSave(new FormData(event.currentTarget)); }}>
+    {error && <p className="field-error" role="alert">{error}</p>}
+    {fields.filter((field) => !field.more).map(control)}
+    {more.length > 0 && <MoreFields label={more.map((field) => field.label).join(", ")} filled={more.some((field) => { const value = stored(field); return value !== "" && value !== "false"; })}>{more.map((field) => control(field, -1))}</MoreFields>}
+    <div className="form-actions"><button type="button" className="button" onClick={onCancel}>취소</button><button className="button primary">저장</button></div>
+  </form>;
+}
+
+/** Ready-made pictures first; any other emoji can be typed in the last box. */
+function EmojiField({ id, name, label, initialValue, options }: { id: string; name: string; label: string; initialValue: string; options: string[] }) {
+  const [value, setValue] = useState(initialValue || options[0] || "");
+  const own = options.includes(value) ? "" : value;
+  return <div className="field" role="group" aria-label={label}><span className="field-label">{label}</span><input type="hidden" name={name} value={value} /><div className="emoji-options">
+    {options.map((emoji) => <button key={emoji} type="button" className={`emoji-option${value === emoji ? " active" : ""}`} onClick={() => setValue(emoji)} aria-label={`${emoji} 고르기`} aria-pressed={value === emoji}>{emoji}</button>)}
+    <input id={id} className={`emoji-option emoji-own${own ? " active" : ""}`} value={own} maxLength={8} placeholder="직접" aria-label="이모지 직접 입력" onChange={(event) => setValue(event.target.value.trim() || options[0] || "")} />
+  </div></div>;
 }
 
 function RowActions({ onEdit, onRemove, disabled = false, disabledMessage }: { onEdit: () => void; onRemove: () => void; disabled?: boolean; disabledMessage?: string }) {

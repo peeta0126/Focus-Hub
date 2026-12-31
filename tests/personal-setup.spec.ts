@@ -41,7 +41,7 @@ test("categories are added, colored and renamed, and the color marks the calenda
   await expect(block).toHaveAttribute("data-hl", "green");
   await page.getByRole("button", { name: "+ 이 날에 일정 추가" }).click();
   await dialog.getByLabel("일정 이름").fill("가족 모임");
-  await dialog.getByLabel("카테고리").selectOption("가족");
+  await dialog.getByRole("radio", { name: "가족" }).check();
   await dialog.getByRole("button", { name: "저장", exact: true }).click();
   const family = page.locator(".week-grid .event-block", { hasText: "가족 모임" });
   await expect(family).toHaveAttribute("data-hl", "red");
@@ -125,7 +125,7 @@ test("a goal is reached step by step, and its steps are tasks", async ({ page })
   const dialog = page.getByRole("dialog");
   await page.getByRole("button", { name: "＋ 새 목표" }).click();
   await dialog.getByLabel("목표 이름").fill("컴활 1급 따기");
-  await dialog.getByLabel(/목표일/).fill(day(90));
+  await dialog.getByLabel(/언제까지/).fill(day(90));
   await dialog.getByRole("button", { name: "저장", exact: true }).click();
   const goal = page.getByRole("article", { name: "컴활 1급 따기" });
   await expect(goal).toContainText("90일 남음");
@@ -187,4 +187,47 @@ test("old project and journal addresses lead home; days left read naturally", as
     await expect(page).toHaveURL("/");
   }
   expect([daysLeftLabel("2027-03-31", "2026-12-31"), daysLeftLabel("2026-12-31", "2026-12-31"), daysLeftLabel("2026-12-30", "2026-12-31"), daysLeftLabel("")]).toEqual(["90일 남음", "오늘까지", "1일 지남", "날짜 없음"]);
+});
+
+test("each kind of record asks for its own things, and hidden values survive an edit", async ({ page }) => {
+  await seed("habits", [{ title: "물 마시기", icon: "🫗", target_count: 8 }]);
+  await seed("tasks", [{ title: "하던 일", due_date: day(), status: "in_progress", priority: "high", description: "적어 둔 메모" }]);
+  const dialog = page.getByRole("dialog");
+  const save = dialog.getByRole("button", { name: "저장", exact: true });
+
+  await page.goto("/habits");
+  await page.getByRole("button", { name: "＋ 새 습관" }).click();
+  await expect(dialog.getByLabel("일주일에 몇 번")).toHaveCount(0);
+  await dialog.getByLabel("습관 이름").fill("달리기");
+  await dialog.getByRole("button", { name: "🏃 고르기" }).click();
+  await dialog.getByRole("radio", { name: "매주" }).check();
+  await dialog.getByRole("button", { name: "하나 늘리기" }).click();
+  await dialog.getByRole("button", { name: "하나 늘리기" }).click();
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect((await read()).habits[1]).toMatchObject({ title: "달리기", icon: "🏃", frequency: "weekly", target_count: 3 });
+  await page.locator(".data-row", { hasText: "물 마시기" }).getByRole("button", { name: "수정" }).click();
+  await expect(dialog.getByLabel("이모지 직접 입력")).toHaveValue("🫗");
+  await dialog.getByLabel("습관 이름").fill("물 여덟 잔");
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect((await read()).habits[0]).toMatchObject({ title: "물 여덟 잔", icon: "🫗", frequency: "daily", target_count: 8 });
+
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "하던 일 수정" }).click();
+  await expect(dialog.getByLabel("메모")).toHaveValue("적어 둔 메모");
+  await dialog.getByRole("button", { name: "내일" }).click();
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect((await read()).tasks[0]).toMatchObject({ status: "in_progress", priority: "high", description: "적어 둔 메모", due_date: day(1) });
+
+  await page.goto("/resources");
+  await page.getByRole("button", { name: "＋ 새 자료" }).click();
+  await dialog.getByLabel("자료 이름").fill("문서");
+  await dialog.getByLabel("링크").fill("https://example.com");
+  await dialog.getByRole("radio", { name: "디자인" }).check();
+  await dialog.getByRole("checkbox", { name: /즐겨찾기/ }).check();
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect((await read()).resources[0]).toMatchObject({ category: "디자인", favorite: true });
 });

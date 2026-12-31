@@ -192,6 +192,28 @@
   :root[data-character] .habit { padding-inline: 2px; }
 }
 
+/* Dialogs: the same colored band as the dashboard, with the character leaning on its edge. */
+:root[data-character] .modal-backdrop { background: color-mix(in srgb, var(--pencil) 48%, transparent); }
+:root[data-character] .modal { padding-top: 0; }
+:root[data-character] .modal .sheet-handle { position: absolute; z-index: 3; left: calc(50% - 18px); margin-top: 8px; background: color-mix(in srgb, var(--pencil) 35%, transparent); }
+:root[data-character] .modal-head { position: relative; isolation: isolate; align-items: flex-start; min-height: 108px; margin: 0 -24px 14px; padding: 24px 14px 38px 24px; background: var(--sky); }
+:root[data-character] .modal-head::after { content: ""; position: absolute; z-index: 1; inset: auto 0 0; height: 30px; background: var(--art-edge) repeat-x center; }
+:root[data-character] .modal-head h2 { font-size: calc(25px * var(--display-scale)); padding-right: 110px; }
+:root[data-character] .modal-mascot { display: block; position: absolute; right: 66px; bottom: 5px; width: 104px; height: 89px; pointer-events: none; background: var(--art-body) no-repeat top / 100% auto; }
+:root[data-character] .modal-mascot.paws { z-index: 2; background-image: var(--art-paws); }
+:root[data-character] .modal .close-button { position: absolute; z-index: 3; top: 12px; right: 12px; }
+:root[data-character] .modal .field > .input:not(textarea) { border-bottom-color: transparent; }
+:root[data-character] .modal .field:has(> .input:not(textarea))::after { content: ""; height: 6px; margin-top: -14px; pointer-events: none; background: color-mix(in srgb, var(--pencil) 42%, var(--surface)); mask: url("/assets/themes/v1/icons/line.svg") center / 100% 100% no-repeat; }
+:root[data-character] .modal .field:has(> .input:not(textarea):focus)::after { background: var(--accent); height: 9px; margin-top: -15px; margin-bottom: -2px; }
+:root[data-character] .modal :is(.field label, .field-label, .choice-field legend) { font-weight: 400; font-size: 14px; }
+:root[data-character] .choice-field legend { font-family: inherit; }
+:root[data-character] .modal .field label.choice { font-size: 16px; }
+:root[data-character] .choice { border-radius: 17px 14px 18px 13px / 14px 18px 13px 17px; }
+:root[data-character] .stepper button { border-radius: 48% 52% 47% 53% / 52% 47% 53% 48%; }
+:root[data-character] .modal .button.primary { min-width: 104px; border-color: transparent; background: var(--art-button) center / 100% 100% no-repeat; }
+:root[data-character] .organize-item { border-radius: 18px 15px 19px 14px / 15px 19px 14px 18px; }
+@media (max-width: 767px) { :root[data-character] .modal-head { margin-inline: -20px; padding-left: 20px; } }
+
 /* Theme picker in settings */
 .theme-picker { min-width: 0; margin: 0; padding: 0; border: 0; }
 .theme-picker legend { margin-bottom: 14px; font-weight: 700; }

@@ -76,7 +76,8 @@ test("task CRUD, calendar sync, keyboard dialog, reload persistence and deletion
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("제목", { exact: true })).toBeFocused();
   await dialog.getByLabel("제목", { exact: true }).fill("중요한 작업");
-  await dialog.getByLabel("우선순위").selectOption("high");
+  await dialog.getByText("시간, 우선순위, 메모 더 적기").click();
+  await dialog.getByRole("radio", { name: "높음" }).check();
   await dialog.getByLabel("마감일").fill(today());
   await dialog.getByRole("button", { name: "저장", exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -140,13 +141,12 @@ test("schedule CRUD in month/week and locked linked tasks", async ({ page, reque
 test("habits, notes, learning, resources and settings retain storage contracts", async ({ page, request }) => {
   test.setTimeout(120_000);
   const dialog = page.getByRole("dialog");
-  for (const [route, field, title] of [["/habits", "습관 이름", "물 마시기"], ["/cs", "제목", "학습 기록"], ["/resources", "자료 이름", "참고 문서"]]) {
+  for (const [route, field, title] of [["/habits", "습관 이름", "물 마시기"], ["/cs", "배운 것", "학습 기록"], ["/resources", "자료 이름", "참고 문서"]]) {
     await page.goto(route);
     await page.locator(".toolbar").getByRole("button").filter({ visible: true }).click();
     await dialog.getByLabel(field, { exact: true }).fill(title);
-    if (route === "/habits") await dialog.getByLabel("목표 횟수").fill("1");
-    if (route === "/cs") await dialog.getByLabel("공부 날짜").fill(today());
-    if (route === "/resources") await dialog.getByLabel("URL", { exact: true }).fill("https://example.com/docs");
+    if (route === "/cs") await dialog.getByLabel("공부한 날").fill(today());
+    if (route === "/resources") await dialog.getByLabel("링크", { exact: true }).fill("https://example.com/docs");
     await dialog.getByRole("button", { name: "저장", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await page.reload();

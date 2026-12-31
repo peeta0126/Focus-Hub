@@ -34,10 +34,6 @@
 .note-list-button strong { display: block; font-size: .75rem; }.note-list-button span { color: var(--muted); font-size: .58rem; }
 .note-editor textarea { min-height: 420px; line-height: 1.8; }
 .mood-button { width: 46px; height: 46px; border: 1px solid var(--line); border-radius: 8px; background: #0b1724; font-size: 1.3rem; cursor: pointer; }.mood-button.active { border-color: var(--primary); background: rgba(101,230,180,.08); }
-.emoji-options { display: flex; flex-wrap: wrap; gap: 7px; }
-.emoji-option { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 8px; background: #0b1724; font-size: 1.15rem; cursor: pointer; }
-.emoji-option:hover, .emoji-option.active { border-color: var(--primary); background: rgba(101,230,180,.08); }
-.emoji-option:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .more-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 .more-link { min-height: 90px; display: flex; align-items: center; gap: 14px; padding: 16px; }.more-link span { font-size: 1.5rem; }.more-link strong { display: block; font-size: .85rem; }.more-link small { color: var(--muted); }
 .habits-page { overflow-x: hidden; }
@@ -99,7 +95,6 @@
 :root[data-theme="light"] .entity-thumbnail,
 :root[data-theme="light"] .heat-cell,
 :root[data-theme="light"] .mood-button,
-:root[data-theme="light"] .emoji-option { background: var(--surface); }
 :root[data-theme="light"] .data-row:hover { background: var(--surface-secondary); }
 @media (max-width: 767px) {
   .toolbar { flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
@@ -201,8 +196,6 @@
 }
 /* Shared collection patterns; feature-specific structures above stay in a lower layer. */
 :root:not([data-theme="light"]) .mood-button.active,
-:root:not([data-theme="light"]) .emoji-option:hover,
-:root:not([data-theme="light"]) .emoji-option.active { background: var(--accent-soft); }
 :root:not([data-theme="light"]) .habit-record-check { color: var(--on-accent); }
 :root:not([data-theme="light"]) .heat-cell.l1 { background: color-mix(in srgb, var(--accent) 18%, var(--bg)); }
 :root:not([data-theme="light"]) .heat-cell.l2 { background: color-mix(in srgb, var(--accent) 38%, var(--bg)); }
@@ -236,7 +229,7 @@
 .note-list-button.active { color: var(--accent); background: var(--accent-soft); }
 .note-editor textarea { min-height: 360px; }
 .note-mobile-back { display: none; }
-.mood-button, .emoji-option { background: var(--bg); border-radius: 8px; }
+.mood-button { background: var(--bg); border-radius: 8px; }
 .more-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
 .more-link { min-height: 100px; padding: 20px; gap: 16px; }
 .more-link:hover { border-color: var(--accent); background: var(--accent-soft); }
