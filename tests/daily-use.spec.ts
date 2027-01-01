@@ -245,10 +245,9 @@ test("a habit is checked from the habits page, for today or an earlier day", asy
   await expect(row).toHaveAttribute("aria-pressed", "true");
   await row.click();
   await expect.poll(async () => (await stored(page)).habit_records[0]).toMatchObject({ completed: false });
-  // An earlier day can be filled in, a later one cannot.
+  // It did not exist last month, and next month is still to come.
   await page.getByRole("button", { name: "이전 달" }).click();
-  await row.click();
-  await expect.poll(async () => (await stored(page)).habit_records.filter((record: { completed: boolean }) => record.completed).length).toBe(1);
+  await expect(row).toHaveCount(0);
   await page.getByRole("button", { name: "다음 달" }).click();
   await page.getByRole("button", { name: "다음 달" }).click();
   await expect(row).toBeDisabled();
@@ -259,4 +258,46 @@ test("a habit is checked from the habits page, for today or an earlier day", asy
   await row.click();
   await expect(page.locator(".habit-day-detail").getByRole("alert")).toBeVisible();
   await expect(row).toHaveAttribute("aria-pressed", "false");
+});
+
+test("a deleted habit leaves from that day on and keeps its earlier records", async ({ page }) => {
+  await signIn(page);
+  const account = await (await page.request.post(`${fixture}/auth/v1/token?grant_type=password`, { data: { email: "daily@example.test", password: "Test-password-123!" } })).json();
+  const seed = async (table: string, rows: Record<string, unknown>[]) => expect((await page.request.post(`${fixture}/rest/v1/${table}`, { headers: { Authorization: `Bearer ${account.access_token}` }, data: rows.map((row) => ({ user_id: account.user.id, ...row })) })).ok()).toBe(true);
+  // The 1st to the 10th of last month, so that the whole story is in one month.
+  const [year, month] = day().split("-").map(Number);
+  const past = (date: number) => new Date(Date.UTC(year, month - 2, date, 3)).toISOString();
+  const pastDay = (date: number) => past(date).slice(0, 10);
+  await seed("habits", [
+    { id: "00000000-0000-4000-8000-000000000001", title: "물 마시기", created_at: past(1) },
+    { id: "00000000-0000-4000-8000-000000000002", title: "일기", created_at: past(1), updated_at: past(5), active: false },
+    { id: "00000000-0000-4000-8000-000000000003", title: "오늘 만든 것" },
+  ]);
+  await seed("habit_records", [2, 3, 4].map((date) => ({ habit_id: "00000000-0000-4000-8000-000000000002", date: pastDay(date), completed: true })));
+  await page.goto("/habits");
+  const list = page.locator(".habit-day-detail .habit-record");
+  const manager = page.locator(".habit-manager-section");
+  await expect(list).toHaveText([/물 마시기/, /오늘 만든 것/]);
+  await expect(manager).not.toContainText("일기");
+  await page.getByRole("button", { name: "이전 달" }).click();
+  await page.locator(`.habit-day[aria-label^="${pastDay(4)}"]`).click();
+  await expect(list).toHaveText([/물 마시기/, /일기.*완료/]);
+  await page.locator(`.habit-day[aria-label^="${pastDay(5)}"]`).click();
+  await expect(list).toHaveText([/물 마시기/]);
+  // Three of the four days it existed.
+  await page.getByLabel("통계를 확인할 습관").selectOption({ label: "✓ 일기 (삭제함)" });
+  await expect(page.locator(".habit-stat-grid")).toContainText("75%");
+
+  page.on("dialog", (dialog) => { expect(dialog.message()).toContain("어제까지의 기록은 남아요"); void dialog.accept(); });
+  await manager.locator(".data-row", { hasText: "물 마시기" }).getByRole("button", { name: "삭제" }).click();
+  await expect(page.getByRole("status")).toContainText("지난 기록은 그대로");
+  await expect.poll(async () => (await stored(page)).habits[0].active).toBe(false);
+  await manager.locator(".data-row", { hasText: "오늘 만든 것" }).getByRole("button", { name: "삭제" }).click();
+  await expect.poll(async () => (await stored(page)).habits.length).toBe(2);
+  await page.getByRole("button", { name: "오늘", exact: true }).click();
+  await expect(list).toHaveCount(0);
+  await page.getByRole("button", { name: "이전 달" }).click();
+  await expect(list).toHaveText([/물 마시기/, /일기/]);
+  await page.goto("/");
+  await expect(page.locator(".today-habits .habit")).toHaveCount(0);
 });

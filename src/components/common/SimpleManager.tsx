@@ -6,6 +6,7 @@ import { AssetImage } from "./AssetImage";
 import { ChoiceField, MoreFields, StepperField } from "./fields";
 import { Modal } from "./Modal";
 import { Toast } from "./Toast";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { createUuid } from "@/lib/uuid";
 import { LoadingSkeleton } from "./LoadingSkeleton";
@@ -33,6 +34,8 @@ interface SimpleManagerProps {
   /** Keeps only these rows. Must be stable between renders. */
   include?: (row: Record<string, unknown>) => boolean;
   colorOf?: (category: string) => string | undefined;
+  /** What deleting does here, when it is more than removing the row. Must say so in `question`. */
+  removal?: { question: (title: string) => string; done: string; run: (supabase: SupabaseClient, userId: string, id: string) => Promise<{ error: unknown }> };
   initial: SimpleEntity[];
   fields: SimpleField[];
   emptyText: string;
@@ -42,7 +45,7 @@ interface SimpleManagerProps {
   detailBase?: string;
 }
 
-export function SimpleManager({ table, entityLabel: label, include, colorOf, initial, fields, emptyText, renderMeta, toDatabase, cardMode = false, detailBase}: SimpleManagerProps) {
+export function SimpleManager({ table, entityLabel: label, include, colorOf, removal, initial, fields, emptyText, renderMeta, toDatabase, cardMode = false, detailBase}: SimpleManagerProps) {
   const entityLabel = label ?? ({ goals: "목표", habits: "습관", cs_study_logs: "학습 기록", resources: "자료" } as Record<string, string>)[table] ?? "항목";
   const [items, setItems] = useState(initial);
   const [loading, setLoading] = useState(true);
@@ -140,17 +143,17 @@ export function SimpleManager({ table, entityLabel: label, include, colorOf, ini
     close();
   };
   const remove = async (item: SimpleEntity) => {
-    if (!window.confirm(`“${item.title}”을 삭제할까요?`)) return;
+    if (!window.confirm(removal?.question(item.title) ?? `“${item.title}”을 삭제할까요?`)) return;
     const previousItems = items;
     setItems((current) => current.filter((value) => value.id !== item.id));
     const supabase = createClient();
     if (!supabase) { setItems(previousItems); setError("데이터베이스 연결 설정을 확인해주세요."); return; }
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) { setItems(previousItems); setError("로그인 정보를 확인하지 못했습니다."); return; }
-    const { error: deleteError } = await supabase.from(table).delete().eq("id", item.id).eq("user_id", user.id);
+    const { error: deleteError } = removal ? await removal.run(supabase, user.id, item.id) : await supabase.from(table).delete().eq("id", item.id).eq("user_id", user.id);
     if (deleteError) { console.error(`Failed to delete ${table}`, deleteError); setItems(previousItems); setError("삭제하지 못했습니다."); return; }
     setError("");
-    setToast("항목을 삭제했습니다.");
+    setToast(removal?.done ?? "항목을 삭제했습니다.");
     window.dispatchEvent(new CustomEvent("focus-hub:data-changed", { detail: { table } }));
   };
 
