@@ -272,7 +272,7 @@ button.task-main:hover strong { color: var(--accent); }
 }
 .filter-tabs .filter-edit { display: grid; place-items: center; width: 36px; padding: 0; }
 .filter-tabs .filter-edit svg { width: 16px; height: 16px; }
-.day-section + .day-section { margin-top: 14px; }
+.day-section + .day-section { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .day-section h3 { margin: 0 0 2px; color: var(--subtext); font-size: 13px; font-weight: 600; }
 .day-section h3 span { color: var(--accent); }
 .day-section .calendar-detail-list { grid-template-columns: 1fr; margin-top: 4px; }
