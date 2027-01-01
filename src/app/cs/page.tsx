@@ -3,6 +3,7 @@
 import { SimpleManager, type SimpleEntity, type SimpleField } from "@/components/common/SimpleManager";
 import { LibraryTitle } from "@/components/preferences/LibraryTitle";
 import { getLocalDateString } from "@/lib/date";
+import { PageHeading } from "@/components/layout/PageHeading";
 import "../collection.css";
 
 const initial: SimpleEntity[] = [];
@@ -17,5 +18,5 @@ const fields: SimpleField[] = [
 ];
 
 export default function CsPage() {
-  return <main className="page-wrap"><div className="page-heading"><div><LibraryTitle id="cs" fallback="CS 학습" /><p>공부한 핵심 내용과 코드를 나만의 언어로 남기세요.</p></div></div><SimpleManager table="cs_study_logs" initial={initial} emptyText="첫 학습 기록을 작성해보세요." fields={fields} renderMeta={(item) => `${item.category} · ${item.studyDate}`} toDatabase={(item, userId) => ({ id: item.id, user_id: userId, title: item.title, category: item.category, study_date: item.studyDate, key_points: item.description, code: item.code, reflection: item.reflection, tags: String(item.tags).split(",").map((tag) => tag.trim()).filter(Boolean) })} /></main>;
+  return <main className="page-wrap"><PageHeading title={<LibraryTitle id="cs" fallback="CS 학습" />}>공부한 핵심 내용과 코드를 나만의 말로 남기세요.</PageHeading><div className="plain-sections"><SimpleManager table="cs_study_logs" initial={initial} emptyText="첫 학습 기록을 작성해보세요." fields={fields} renderMeta={(item) => `${item.category} · ${item.studyDate}`} toDatabase={(item, userId) => ({ id: item.id, user_id: userId, title: item.title, category: item.category, study_date: item.studyDate, key_points: item.description, code: item.code, reflection: item.reflection, tags: String(item.tags).split(",").map((tag) => tag.trim()).filter(Boolean) })} /></div></main>;
 }

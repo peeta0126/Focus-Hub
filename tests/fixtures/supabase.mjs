@@ -5,12 +5,12 @@ import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 const users = new Map();
 const sessions = new Map();
 let userLookups = 0;
-const tables = Object.fromEntries(["notes", "tasks", "events", "projects", "goals", "daily_goals", "habits", "habit_records", "journal_entries", "cs_study_logs", "resources", "settings"].map((name) => [name, []]));
+const tables = Object.fromEntries(["notes", "tasks", "events", "projects", "goals", "daily_goals", "habits", "habit_records", "journal_entries", "cs_study_logs", "resources", "settings", "push_subscriptions"].map((name) => [name, []]));
 function defaults(table) {
   const common = { id: randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), description: "" };
   const values = {
-    notes: { content: "", tags: [], category: "메모" }, tasks: { status: "todo", priority: "medium", category: "개인", due_time: null, project_id: null, goal_id: null },
-    events: { source_task_id: null, start_time: null, end_time: null, category: "일정" },
+    notes: { content: "", tags: [], category: "메모" }, tasks: { status: "todo", priority: "medium", category: "개인", due_time: null, project_id: null, goal_id: null, series_id: null },
+    events: { source_task_id: null, series_id: null, external_id: null, end_date: null, start_time: null, end_time: null, category: "일정" },
     projects: { status: "planning", progress: 0, thumbnail: null, start_date: null, due_date: null, github_url: null, deploy_url: null, memo: "" },
     goals: { status: "active", progress: 0, category: "개인", icon: "◎" }, habits: { active: true, frequency: "daily", target_count: 1, icon: "✓" },
     settings: { timezone: "Asia/Seoul", weather_location: "충주시", daily_quote: "오늘의 꾸준함이, 내일의 실력이 된다." },
@@ -20,6 +20,7 @@ function defaults(table) {
 // Signed like the real project (ES256 + JWKS) so the app's local token verification is what gets tested.
 const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const jwk = { ...publicKey.export({ format: "jwk" }), alg: "ES256", use: "sig", key_ops: ["verify"], kid: randomUUID() };
+const reminderKey = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, "base64url"), Buffer.from(jwk.y, "base64url")]).toString("base64url");
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
 function session(user) {
   const payload = { sub: user.id, email: user.email, user_metadata: user.user_metadata, session_id: randomUUID(), role: "authenticated", aud: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 };
@@ -82,6 +83,8 @@ createServer(async (req, res) => {
   if (url.pathname === "/auth/v1/recover" || url.pathname === "/auth/v1/resend") return send(200, {});
   if (url.pathname.startsWith("/rest/v1/")) {
     if (!user) return fail("unauthorized", "Unauthorized", 401);
+    // Any valid P-256 point works as a key; nothing is ever sent from the tests.
+    if (url.pathname.endsWith("/rpc/reminder_public_key")) return send(200, reminderKey);
     const table = url.pathname.split("/").at(-1);
     if (tables[table]) {
       const rows = tables[table];

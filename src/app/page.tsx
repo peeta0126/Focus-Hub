@@ -7,18 +7,22 @@ import { MobileDashboardOverview, TASK_PREVIEW_LIMIT } from "@/components/dashbo
 import { eventCoversDate, fetchEventsOverlapping } from "@/lib/events";
 import { byTargetDate, fetchSteps, mapGoal, type Step } from "@/lib/goals";
 import { summarizeDay } from "@/lib/daySummary";
+import { collapseSeries, mapTaskRow } from "@/lib/tasks";
+import { StartCard } from "@/components/dashboard/StartCard";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { addDaysToDateString, DEFAULT_TIME_ZONE, formatKoreanDateLabel, getLocalDateString, getWeekDateStrings } from "@/lib/date";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import type { CalendarEvent, Goal, Habit, Note, Priority, Task, TaskStatus } from "@/lib/types";
+import type { CalendarEvent, Goal, Habit, Note, Task } from "@/lib/types";
 import { redirect } from "next/navigation";
 import "./dashboard.css";
 
 /** How far ahead, and how many, events are listed under today. */
 const UPCOMING_DAYS = 30;
 const UPCOMING_LIMIT = 2;
+/** Rows read for the list of unfinished tasks; a repeating task has many, but is listed once. */
+const OPEN_TASK_ROWS = 300;
 
 async function measureHomeStep<T>(label: string, operation: () => PromiseLike<T>): Promise<T> {
   const startedAt = performance.now();
@@ -34,7 +38,7 @@ export default async function DashboardPage() {
   const pageStartedAt = performance.now();
   let dashboard: { tasks: Task[]; calendarTasks: Task[]; goals: Goal[]; steps: Step[]; habits: Habit[]; notes: Note[]; events: CalendarEvent[] } = { tasks: [], calendarTasks: [], goals: [], steps: [], habits: [], notes: [], events: [] };
   let timeZone = DEFAULT_TIME_ZONE;
-  let weatherLocation = "충주시";
+  let weatherLocation = "";
   const supabase = await measureHomeStep("create-client", () => createClient());
 
   if (supabase) {
@@ -50,11 +54,11 @@ export default async function DashboardPage() {
     const settingsResult = await measureHomeStep("settings", () => supabase.from("settings").select("timezone,weather_location").eq("user_id", user.id).maybeSingle());
     if (settingsResult.error) console.error("Failed to load dashboard settings", settingsResult.error);
     timeZone = settingsResult.data?.timezone || DEFAULT_TIME_ZONE;
-    weatherLocation = settingsResult.data?.weather_location?.trim() || weatherLocation;
+    weatherLocation = settingsResult.data?.weather_location?.trim() ?? "";
     const today = getLocalDateString(timeZone);
     const week = getWeekDateStrings(today);
     const [tasksResult, calendarTasksResult, goalsResult, stepsResult, habitsResult, recordsResult, notesResult, eventsResult] = await Promise.all([
-      measureHomeStep("tasks", () => supabase.from("tasks").select("*").eq("user_id", user.id).neq("status", "done").order("due_date").order("due_time", { nullsFirst: false }).limit(TASK_PREVIEW_LIMIT)),
+      measureHomeStep("tasks", () => supabase.from("tasks").select("*").eq("user_id", user.id).neq("status", "done").order("due_date").order("due_time", { nullsFirst: false }).limit(OPEN_TASK_ROWS)),
       measureHomeStep("calendar-tasks", () => supabase.from("tasks").select("*").eq("user_id", user.id).gte("due_date", week[0]).lte("due_date", week[6]).order("due_date").order("due_time", { nullsFirst: false })),
       measureHomeStep("goals", () => supabase.from("goals").select("*").eq("user_id", user.id).eq("status", "active").order("target_date").limit(5)),
       measureHomeStep("steps", () => fetchSteps(supabase, user.id)),
@@ -67,11 +71,10 @@ export default async function DashboardPage() {
       if (result.error) console.error(`Failed to load dashboard ${name}`, result.error);
     }
     if (stepsResult.error && !stepsResult.missing) console.error("Failed to load dashboard steps", stepsResult.error);
-    const mapTask = (row: (typeof tasksResult.data extends Array<infer Item> | null ? Item : never)): Task => ({ id: row.id, title: row.title, description: row.description, status: row.status as TaskStatus, priority: row.priority as Priority, category: row.category, dueDate: row.due_date ?? "", dueTime: row.due_time ?? undefined });
     const completed = new Set((recordsResult.data ?? []).filter((row) => row.completed).map((row) => row.habit_id));
     dashboard = {
-      tasks: (tasksResult.data ?? []).map(mapTask),
-      calendarTasks: (calendarTasksResult.data ?? []).map(mapTask),
+      tasks: collapseSeries((tasksResult.data ?? []).map(mapTaskRow), today).slice(0, TASK_PREVIEW_LIMIT),
+      calendarTasks: (calendarTasksResult.data ?? []).map(mapTaskRow),
       goals: (goalsResult.data ?? []).map(mapGoal).sort(byTargetDate),
       steps: stepsResult.steps,
       habits: (habitsResult.data ?? []).map((row): Habit => ({ id: row.id, title: row.title, icon: row.icon ?? "✓", frequency: row.frequency as Habit["frequency"], targetCount: row.target_count, active: row.active, completedToday: completed.has(row.id) })),
@@ -91,18 +94,22 @@ export default async function DashboardPage() {
   const upcoming = dashboard.events.filter((event) => event.date > todayDate && !event.sourceTaskId).slice(0, UPCOMING_LIMIT);
   const summary = summarizeDay(todayEvents.filter((event) => !event.sourceTaskId), dashboard.tasks.length, dashboard.tasks.length >= TASK_PREVIEW_LIMIT);
 
+  // Only looks at what is loaded anyway, so an account with nothing but old finished tasks also sees the examples.
+  const wrote = Boolean(dashboard.tasks.length || dashboard.calendarTasks.length || dashboard.events.length || dashboard.goals.length);
+
   return <main className="page-wrap dashboard-page">
     <div className="dashboard-intro">
       <div className="intro-copy">
         <h1>{formatKoreanDateLabel(todayDate)}</h1>
         <p className="intro-summary">{summary.map((sentence) => <span key={sentence}>{sentence}</span>)}</p>
-        <p className="intro-meta"><Suspense fallback={null}><WeatherInline location={weatherLocation} /></Suspense></p>
+        <p className="intro-meta">{weatherLocation ? <Suspense fallback={null}><WeatherInline location={weatherLocation} /></Suspense> : <Link href="/settings#location">날씨 볼 지역 정하기</Link>}</p>
       </div>
       <Link className="intro-account" href="/settings" aria-label="내 계정과 설정" />
     </div>
     <MobileDashboardOverview tasks={dashboard.tasks} todayTasks={dashboard.calendarTasks.filter((task) => task.dueDate === todayDate)} habits={dashboard.habits} todayEventCount={todayEvents.length} />
     <div className="dashboard-grid">
-      <DashboardPlanning initialTasks={dashboard.tasks} moreTasks={dashboard.tasks.length >= TASK_PREVIEW_LIMIT} events={weekEvents} upcoming={upcoming} calendarTasks={dashboard.calendarTasks} timeZone={timeZone}>
+      <DashboardPlanning initialTasks={dashboard.tasks} moreTasks={dashboard.tasks.length >= TASK_PREVIEW_LIMIT} events={weekEvents} upcoming={upcoming} calendarTasks={dashboard.calendarTasks} timeZone={timeZone} firstTime={!wrote}>
+        <StartCard wrote={wrote} hasHabit={dashboard.habits.length > 0} />
         <TodayHabits initial={dashboard.habits} timeZone={timeZone} /><GoalProgress goals={dashboard.goals} steps={dashboard.steps} today={todayDate} />
       </DashboardPlanning>
       <div className="dashboard-row dashboard-row-summary">

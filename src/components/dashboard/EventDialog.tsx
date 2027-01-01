@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { ChoiceField, MoreFields } from "@/components/common/fields";
 import { Modal } from "@/components/common/Modal";
+import { RepeatFields, ScopeField, type SaveOptions } from "@/components/common/RepeatFields";
 import { DEFAULT_EVENT_CATEGORY, type EventInput } from "@/lib/events";
 import { categoryChoices, defaultCategory } from "@/lib/preferences";
 import { usePreferences } from "@/lib/usePreferences";
@@ -13,7 +14,7 @@ interface EventDialogProps {
   defaultDate: string;
   onClose: () => void;
   /** Resolves to an error message to show in the form, or null on success. */
-  onSave: (input: EventInput) => Promise<string | null>;
+  onSave: (input: EventInput, options: SaveOptions) => Promise<string | null>;
   onDelete?: () => void;
 }
 
@@ -29,6 +30,7 @@ export function EventDialog({ event, defaultDate, onClose, onSave, onDelete }: E
     endTime: event?.endTime.slice(0, 5) ?? "",
     category: event?.category ?? defaultCategory(categories.map((item) => item.name), DEFAULT_EVENT_CATEGORY),
   }));
+  const [options, setOptions] = useState<SaveOptions>({ repeat: { rule: "none", until: "" }, scope: "one" });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const update = <K extends keyof EventInput>(key: K, value: EventInput[K]) => setDraft((current) => ({ ...current, [key]: value }));
@@ -41,8 +43,9 @@ export function EventDialog({ event, defaultDate, onClose, onSave, onDelete }: E
     if (!draft.date) { setError("시작일을 선택해주세요."); return; }
     if (draft.endDate && draft.endDate < draft.date) { setError("종료일은 시작일과 같거나 이후여야 해요."); return; }
     if (!multiDay && draft.startTime && draft.endTime && draft.endTime <= draft.startTime) { setError("종료 시간은 시작 시간보다 늦어야 해요."); return; }
+    if (options.repeat.rule !== "none" && options.repeat.until <= draft.date) { setError("반복이 끝나는 날은 시작일보다 늦어야 해요."); return; }
     setSaving(true);
-    const message = await onSave(draft);
+    const message = await onSave(draft, options);
     setSaving(false);
     if (message) setError(message);
   };
@@ -59,9 +62,11 @@ export function EventDialog({ event, defaultDate, onClose, onSave, onDelete }: E
         <div className="field"><label htmlFor={`${id}-end-time`}>{multiDay ? "마지막 날 종료 시간" : "종료 시간"} <small>(선택)</small></label><input id={`${id}-end-time`} type="time" className="input" value={draft.endTime} onChange={(change) => update("endTime", change.target.value)} /></div>
       </div>
       <ChoiceField label="카테고리" value={draft.category} onChange={(value) => update("category", value)} options={categoryChoices(categories, draft.category).map((name) => ({ value: name, label: name, hl: colorOf(name) }))} />
-      <MoreFields label="메모" filled={Boolean(event?.description)}>
+      <MoreFields label={event?.seriesId ? "메모" : "반복, 메모"} filled={Boolean(event?.description)}>
+        {!event?.seriesId && <RepeatFields start={draft.date} value={options.repeat} onChange={(repeat) => setOptions((current) => ({ ...current, repeat }))} />}
         <div className="field"><label htmlFor={`${id}-memo`}>메모</label><textarea id={`${id}-memo`} className="input" rows={3} value={draft.description} onChange={(change) => update("description", change.target.value)} /></div>
       </MoreFields>
+      {event?.seriesId && <ScopeField value={options.scope} onChange={(scope) => setOptions((current) => ({ ...current, scope }))} />}
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="form-actions">
         {onDelete && <button type="button" className="button danger form-delete" onClick={onDelete}>삭제</button>}

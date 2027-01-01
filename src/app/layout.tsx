@@ -6,7 +6,7 @@ import { themeScript } from "@/lib/themes";
 
 export const metadata: Metadata = {
   title: { default: "Focus Hub", template: "%s · Focus Hub" },
-  description: "일정, 목표, 습관과 학습을 한곳에서 관리하는 개인 생산성 OS",
+  description: "적으면 일정과 할 일로 나눠 담아주는 나만의 계획 공간",
   applicationName: "Focus Hub",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Focus Hub" },

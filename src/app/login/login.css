@@ -7,7 +7,7 @@
 .auth-features { display: grid; gap: 16px; margin-top: 48px; }
 .auth-features span { display: flex; align-items: center; gap: 12px; color: var(--subtext); font-size: 13px; }
 .auth-features svg { width: 18px; height: 18px; color: var(--accent); }
-.auth-art-footer { font-size: 11px; color: var(--muted); }
+.auth-art-footer { font-size: 12px; color: var(--muted); }
 .login-panel { display: grid; place-items: center; padding: 40px; }
 .login-form { width: min(100%,380px); display: grid; gap: 24px; }
 .login-form h2 { font-size: 26px; line-height: 1.4; letter-spacing: -.04em; margin: 16px 0 8px; }
@@ -18,7 +18,7 @@
 .login-form .field-error { color: var(--danger); font-size: 12px; }
 .login-form .login-error { border: 1px solid var(--danger); padding: 12px 16px; background: color-mix(in srgb,var(--danger) 8%,transparent); color: var(--danger); border-radius: 8px; font-size: 13px; }
 .login-button { min-height: 48px; width: 100%; }
-.login-note { text-align: center; font-size: 11px; color: var(--muted); }
+.login-note { text-align: center; font-size: 12px; color: var(--muted); }
 .auth-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; }
 .auth-links a { display: inline-flex; align-items: center; min-height: 36px; color: var(--subtext); font-size: 12px; text-decoration: underline; text-underline-offset: 4px; }
 .auth-links a:hover { color: var(--accent); }

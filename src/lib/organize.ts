@@ -42,6 +42,10 @@ export const organizedItemSchema = z.object({
   priority: z.enum(["high", "medium", "low"]),
   /** Task/event: extra details. Note: the note's content. Links and amounts kept verbatim. */
   memo: z.string(),
+  /** "매주 월요일 회의": how often it comes back. */
+  repeat: z.enum(["none", "daily", "weekly", "monthly"]).optional(),
+  /** Last day it may come back, when the text says so. */
+  repeatUntil: z.string().nullish(),
 });
 
 /** A request to delete events already in the calendar, e.g. "1월 일본 여행 일정 삭제". */
@@ -101,7 +105,7 @@ export function normalizeItems(items: OrganizedItem[], categories = DEFAULT_CATE
     const group = item.group.replace(/\s+/g, " ").trim().slice(0, 40);
     const memo = item.memo.trim().slice(0, item.kind === "note" ? 3000 : 1000);
     if (item.kind === "note") {
-      return [{ ...item, title, group, memo, date: null, endDate: null, startTime: null, endTime: null, category: item.category.trim().slice(0, 20) || "메모", priority: "medium" }];
+      return [{ ...item, title, group, memo, date: null, endDate: null, startTime: null, endTime: null, category: item.category.trim().slice(0, 20) || "메모", priority: "medium", repeat: "none", repeatUntil: null }];
     }
     const date = validDate(item.date);
     const endDate = item.kind === "event" && date ? validDate(item.endDate) : null;
@@ -118,6 +122,8 @@ export function normalizeItems(items: OrganizedItem[], categories = DEFAULT_CATE
       endTime: validTime(item.endTime),
       category,
       memo,
+      repeat: date ? item.repeat ?? "none" : "none",
+      repeatUntil: date && item.repeatUntil && validDate(item.repeatUntil) && item.repeatUntil > date ? item.repeatUntil : null,
     }];
   });
 }

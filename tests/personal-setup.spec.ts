@@ -214,7 +214,7 @@ test("each kind of record asks for its own things, and hidden values survive an 
   expect((await read()).habits[0]).toMatchObject({ title: "물 여덟 잔", icon: "🫗", frequency: "daily", target_count: 8 });
 
   await page.goto("/tasks");
-  await page.getByRole("button", { name: "하던 일 수정" }).click();
+  await page.locator(".task-main", { hasText: "하던 일" }).click();
   await expect(dialog.getByLabel("메모")).toHaveValue("적어 둔 메모");
   await dialog.getByRole("button", { name: "내일" }).click();
   await save.click();

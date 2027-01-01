@@ -2,6 +2,7 @@
 
 import { SimpleManager, type SimpleEntity, type SimpleField } from "@/components/common/SimpleManager";
 import { MonthlyHabitTracker } from "@/components/habits/MonthlyHabitTracker";
+import { PageHeading } from "@/components/layout/PageHeading";
 import "../collection.css";
 
 const initial: SimpleEntity[] = [];
@@ -13,5 +14,5 @@ const fields: SimpleField[] = [
 ];
 
 export default function HabitsPage() {
-  return <main className="page-wrap habits-page"><div className="page-heading"><div><h1>습관 관리</h1><p>작은 반복을 꾸준히 기록하세요.</p></div></div><MonthlyHabitTracker /><section className="habit-manager-section"><div className="section-heading"><h2>습관 목록</h2><p>습관을 추가하고 고쳐요.</p></div><SimpleManager table="habits" initial={initial} emptyText="관리할 습관을 추가해보세요." fields={fields} renderMeta={(item) => `${item.icon} ${item.frequency === "weekly" ? `일주일에 ${item.targetCount}번` : "매일"}`} toDatabase={(item, userId) => ({ id: item.id, user_id: userId, title: item.title, icon: item.icon, frequency: item.frequency, target_count: item.targetCount, active: typeof item.active === "boolean" ? item.active : true })} /></section></main>;
+  return <main className="page-wrap habits-page"><PageHeading title="습관">작은 반복을 꾸준히 기록하세요.</PageHeading><div className="plain-sections"><MonthlyHabitTracker /><section className="habit-manager-section"><div className="section-heading"><h2>습관 목록</h2><p>습관을 추가하고 고쳐요.</p></div><SimpleManager table="habits" initial={initial} emptyText="관리할 습관을 추가해보세요." fields={fields} renderMeta={(item) => `${item.icon} ${item.frequency === "weekly" ? `일주일에 ${item.targetCount}번` : "매일"}`} toDatabase={(item, userId) => ({ id: item.id, user_id: userId, title: item.title, icon: item.icon, frequency: item.frequency, target_count: item.targetCount, active: typeof item.active === "boolean" ? item.active : true })} /></section></div></main>;
 }

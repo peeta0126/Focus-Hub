@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "Focus Hub",
     short_name: "Focus Hub",
-    description: "일정, 할 일, 프로젝트, 습관과 학습 기록을 관리하세요.",
+    description: "적으면 일정과 할 일로 나눠 담아주는 나만의 계획 공간",
     start_url: "/",
     scope: "/",
     display: "standalone",

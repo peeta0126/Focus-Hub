@@ -50,6 +50,7 @@ test("desktop rows follow their reference cards with empty and overflowing conte
     const response = await request.post(`${fixture}/rest/v1/${table}`, { headers, data: items.map((item) => ({ user_id: session.user.id, ...item })) });
     expect(response.ok()).toBeTruthy();
   };
+  await seed("goals", [{ title: "첫 목표", target_date: "2099-01-01" }]); // The examples and first steps of a new account are gone from here on.
   await seed("habits", Array.from({ length: 6 }, (_, i) => ({ title: `습관 ${i}` })));
   await page.reload();
   await alignedRows(page);

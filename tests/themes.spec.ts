@@ -52,10 +52,10 @@ test("character themes draw the dashboard, survive a reload and hand over to dar
     await expect(habit).toHaveAttribute("aria-pressed", "true");
     expect(await habit.locator(".habit-icon").evaluate((element) => getComputedStyle(element).backgroundImage)).toContain(`/${id}/stamp-on.svg`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.evaluate(() => document.fonts.ready);
     // The text never runs under the character.
     const text = await page.locator(".intro-summary span").first().evaluate((element) => { const range = document.createRange(); range.selectNodeContents(element); return range.getBoundingClientRect().right; });
     expect(text).toBeLessThanOrEqual(await page.locator(".mascot-body").evaluate((element) => element.getBoundingClientRect().x) + 4);
-    await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: `test-results/theme-${info.project.name}-${id}.png`, fullPage: true });
   }
 

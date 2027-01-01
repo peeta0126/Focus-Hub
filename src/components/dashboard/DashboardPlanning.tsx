@@ -1,15 +1,18 @@
 "use client";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, type ReactNode } from "react";
+import { SeriesDeleteDialog, type SaveOptions, type SeriesScope } from "@/components/common/RepeatFields";
 import { Toast, type ToastTone } from "@/components/common/Toast";
 import { getLocalDateString } from "@/lib/date";
-import { eventCoversDate, writeEvent, type EventInput } from "@/lib/events";
-import { createClient } from "@/lib/supabase/client";
-import { deleteTask, saveTask, setTaskStatus } from "@/lib/tasks";
+import { deleteEventSeries, eventCoversDate, updateEventSeries, writeEvent, writeRepeatingEvent, type EventInput } from "@/lib/events";
+import { getSession } from "@/lib/session";
+import { defaultUntil, type Repeat } from "@/lib/repeat";
+import { deleteTask, deleteTaskSeries, saveRepeatingTask, saveTask, saveTaskDraft as writeTaskDraft, setTaskStatus } from "@/lib/tasks";
 import type { CalendarEvent, Task, TaskStatus } from "@/lib/types";
 import { createUuid } from "@/lib/uuid";
+import dynamic from "next/dynamic";
+import { CalendarSearch } from "@/components/planner/CalendarSearch";
 import { DayPanel } from "./DayPanel";
 import { DeleteEventsDialog } from "./DeleteEventsDialog";
 import { EventDialog } from "./EventDialog";
@@ -23,11 +26,13 @@ import { TaskDialog, type TaskDraft } from "./TaskDialog";
 import { OpenTasks } from "./OpenTasks";
 import { WeeklyCalendar, type CalendarSelection } from "./WeeklyCalendar";
 
-type Session = { supabase: SupabaseClient; userId: string } | { error: string };
 type TaskEditor = { task: Task | null; defaultDate: string };
 type EventEditor = { event: CalendarEvent | null; defaultDate: string };
 type Notice = { message: string; tone: ToastTone; action?: { label: string; run: () => void } };
-type SavedRow = { table: "tasks" | "events" | "notes"; id: string };
+type SavedRow = { table: "tasks" | "events" | "notes"; ids: string[] };
+type SeriesDelete = { event: CalendarEvent } | { task: Task };
+
+const CalendarImportDialog = dynamic(() => import("@/components/planner/CalendarImportDialog").then((module) => module.CalendarImportDialog));
 
 /** Up to this many plainly stated items are registered at once; more go through the review step. */
 const DIRECT_LIMIT = 3;
@@ -42,7 +47,8 @@ function savedMessage(items: OrganizedItem[]) {
   const [item] = items;
   const kind = { task: "할 일", event: "일정", note: "메모" }[item.kind];
   const when = item.date ? ` (${shortDate(item.date)}${item.endDate ? `~${shortDate(item.endDate)}` : ""}${item.kind === "task" ? "까지" : ""}${item.startTime ? ` ${item.startTime}` : ""})` : "";
-  return `${kind} 등록: ${itemSaveTitle(item)}${when}`;
+  const repeats = item.repeat && item.repeat !== "none" ? `, ${{ daily: "매일", weekly: "매주", monthly: "매달" }[item.repeat]} 반복` : "";
+  return `${kind} 등록: ${itemSaveTitle(item)}${when}${repeats}`;
 }
 
 function deletedMessage(events: CalendarEvent[]) {
@@ -51,15 +57,9 @@ function deletedMessage(events: CalendarEvent[]) {
   return `일정 삭제: ${event.title} (${shortDate(event.date)}${event.endDate ? `~${shortDate(event.endDate)}` : ""})`;
 }
 
-async function getSession(): Promise<Session> {
-  const supabase = createClient();
-  if (!supabase) return { error: "데이터베이스 연결 설정을 확인해주세요." };
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return { error: "로그인 정보를 확인하지 못했습니다." };
-  return { supabase, userId: user.id };
-}
-
 interface DashboardPlanningProps {
+  /** "calendar" shows the calendar, its day and a search, without the input bar and the task list. */
+  page?: "home" | "calendar";
   /** Unfinished tasks of any date, oldest first. */
   initialTasks: Task[];
   /** `initialTasks` stops at the dashboard's limit. */
@@ -68,12 +68,14 @@ interface DashboardPlanningProps {
   upcoming: CalendarEvent[];
   calendarTasks: Task[];
   timeZone: string;
+  /** Nothing was ever written down: the input shows examples. */
+  firstTime?: boolean;
   /** Cards beside the list of unfinished tasks. */
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 /** Owns the dashboard's task list and calendar so both stay in sync without leaving the page. */
-export function DashboardPlanning({ initialTasks, moreTasks, events, upcoming, calendarTasks, timeZone, children }: DashboardPlanningProps) {
+export function DashboardPlanning({ page = "home", initialTasks, moreTasks, events, upcoming, calendarTasks, timeZone, firstTime = false, children }: DashboardPlanningProps) {
   const today = getLocalDateString(timeZone);
   const { categories } = usePreferences();
   const [editingCategories, setEditingCategories] = useState(false);
@@ -86,8 +88,11 @@ export function DashboardPlanning({ initialTasks, moreTasks, events, upcoming, c
   const [taskEditor, setTaskEditor] = useState<TaskEditor | null>(null);
   const [eventEditor, setEventEditor] = useState<EventEditor | null>(null);
   const [review, setReview] = useState<OrganizeResponse | null>(null);
+  const [importing, setImporting] = useState(false);
   /** Several events fit a delete request; the person picks which ones go. */
   const [deleteChoices, setDeleteChoices] = useState<CalendarEvent[] | null>(null);
+  /** A repeating item was asked to be deleted; the person picks how far. */
+  const [seriesDelete, setSeriesDelete] = useState<SeriesDelete | null>(null);
   /** Remounts the input bar, clearing it, once a reviewed text is dealt with. */
   const [inputKey, setInputKey] = useState(0);
   const [toast, setToast] = useState<Notice | null>(null);
@@ -122,27 +127,30 @@ export function DashboardPlanning({ initialTasks, moreTasks, events, upcoming, c
     return true;
   };
 
-  const saveTaskDraft = async (draft: TaskDraft) => {
+  const saveTaskDraft = async (draft: TaskDraft, options: SaveOptions) => {
     const editing = taskEditor?.task ?? null;
     const task: Task = { ...(editing ?? { id: createUuid(), status: "todo" as const }), ...draft, dueTime: draft.dueTime || undefined };
     const session = await getSession();
     if ("error" in session) return session.error;
-    const result = await saveTask(session.supabase, session.userId, task, !editing);
+    const result = await writeTaskDraft(session.supabase, session.userId, editing, task, options);
     if (!result.taskSaved) return result.error;
-    putTask(task);
+    // The list shows a repeating task once; its other repetitions are in the calendar.
+    putTask(result.tasks.find((item) => item.id === task.id) ?? task);
     refreshCalendar();
     setTaskEditor(null);
     notify(result.error ?? (editing ? "할 일을 수정했어요." : "할 일을 추가했어요."), result.error ? "error" : "success");
     return null;
   };
 
-  const removeTask = async (task: Task) => {
-    if (!window.confirm(`“${task.title}” 할 일을 삭제할까요?`)) return;
+  const removeTask = async (task: Task, scope?: SeriesScope) => {
+    if (task.seriesId && !scope) { setTaskEditor(null); setSeriesDelete({ task }); return; }
+    if (!scope && !window.confirm(`“${task.title}” 할 일을 삭제할까요?`)) return;
     const previous = tasks;
-    setTasks((current) => current.filter((item) => item.id !== task.id));
+    const gone = (item: Task) => item.id === task.id || (scope === "later" && item.seriesId === task.seriesId && item.dueDate >= task.dueDate);
+    setTasks((current) => current.filter((item) => !gone(item)));
     setTaskEditor(null);
     const session = await getSession();
-    const error = "error" in session ? session.error : await deleteTask(session.supabase, session.userId, task.id);
+    const error = "error" in session ? session.error : scope === "later" ? await deleteTaskSeries(session.supabase, session.userId, task) : await deleteTask(session.supabase, session.userId, task.id);
     if (error) { setTasks(previous); notify(error, "error"); return; }
     refreshCalendar();
     notify("할 일을 삭제했어요.");
@@ -165,11 +173,14 @@ export function DashboardPlanning({ initialTasks, moreTasks, events, upcoming, c
     refreshCalendar();
   };
 
-  const saveEvent = async (input: EventInput) => {
+  const saveEvent = async (input: EventInput, { repeat, scope }: SaveOptions) => {
     const editing = eventEditor?.event ?? null;
     const session = await getSession();
     if ("error" in session) return session.error;
-    const error = await writeEvent(session.supabase, session.userId, input, editing?.id);
+    const { supabase, userId } = session;
+    const error = repeat.rule !== "none" && !editing?.seriesId ? (await writeRepeatingEvent(supabase, userId, input, repeat, editing?.id)).error
+      : editing?.seriesId && scope === "later" ? await updateEventSeries(supabase, userId, editing, input)
+        : await writeEvent(supabase, userId, input, editing?.id);
     if (error) return error;
     setEventEditor(null);
     refreshCalendar();
@@ -177,15 +188,21 @@ export function DashboardPlanning({ initialTasks, moreTasks, events, upcoming, c
     return null;
   };
 
-  const removeEvent = async (event: CalendarEvent) => {
-    if (!window.confirm(`“${event.title}” 일정을 삭제할까요?`)) return;
+  const removeEvent = async (event: CalendarEvent, scope?: SeriesScope) => {
+    if (event.seriesId && !scope) { setEventEditor(null); setSeriesDelete({ event }); return; }
+    if (!scope && !window.confirm(`“${event.title}” 일정을 삭제할까요?`)) return;
     const session = await getSession();
     if ("error" in session) { notify(session.error, "error"); return; }
-    const { error } = await session.supabase.from("events").delete().eq("id", event.id).eq("user_id", session.userId);
-    if (error) {
-      console.error("Failed to delete event", error);
-      notify("일정을 삭제하지 못했습니다.", "error");
-      return;
+    if (scope === "later") {
+      const error = await deleteEventSeries(session.supabase, session.userId, event);
+      if (error) { notify(error, "error"); return; }
+    } else {
+      const { error } = await session.supabase.from("events").delete().eq("id", event.id).eq("user_id", session.userId);
+      if (error) {
+        console.error("Failed to delete event", error);
+        notify("일정을 삭제하지 못했습니다.", "error");
+        return;
+      }
     }
     setEventEditor(null);
     refreshCalendar();
@@ -198,10 +215,10 @@ export function DashboardPlanning({ initialTasks, moreTasks, events, upcoming, c
     const session = await getSession();
     if ("error" in session) { notify(session.error, "error"); return; }
     let failed = false;
-    for (const { table, id } of rows) {
-      const { error } = await session.supabase.from(table).delete().eq("id", id).eq("user_id", session.userId);
+    for (const { table, ids } of rows) {
+      const { error } = await session.supabase.from(table).delete().in("id", ids).eq("user_id", session.userId);
       if (error) { console.error("Failed to undo", table, error); failed = true; continue; }
-      if (table === "tasks") setTasks((current) => current.filter((task) => task.id !== id));
+      if (table === "tasks") setTasks((current) => current.filter((task) => !ids.includes(task.id)));
     }
     for (const event of deleted) {
       const error = await writeEvent(session.supabase, session.userId, {
@@ -238,22 +255,26 @@ export function DashboardPlanning({ initialTasks, moreTasks, events, upcoming, c
       const title = itemSaveTitle(item);
       const id = createUuid();
       let error: string | null;
+      let ids = [id];
+      const start = item.date ?? today;
+      const repeat: Repeat | null = item.repeat && item.repeat !== "none" ? { rule: item.repeat, until: item.repeatUntil ?? defaultUntil(start, item.repeat) } : null;
       if (item.kind === "task") {
-        const task: Task = { id, title, description: item.memo, status: "todo", priority: item.priority, category: item.category, dueDate: item.date ?? today, dueTime: item.startTime ?? undefined };
-        const result = await saveTask(session.supabase, session.userId, task, true);
+        const task: Task = { id, title, description: item.memo, status: "todo", priority: item.priority, category: item.category, dueDate: start, dueTime: item.startTime ?? undefined };
+        const result = repeat ? await saveRepeatingTask(session.supabase, session.userId, task, repeat) : { ...await saveTask(session.supabase, session.userId, task, true), tasks: [task] };
         error = result.taskSaved ? null : result.error ?? "할 일을 저장하지 못했습니다.";
-        if (!error) putTask(task);
+        ids = result.tasks.map((saved) => saved.id);
+        if (!error) putTask(result.tasks[0]);
       } else if (item.kind === "event") {
-        error = await writeEvent(session.supabase, session.userId, {
-          title, description: item.memo, date: item.date ?? today, endDate: item.endDate ?? "", startTime: item.startTime ?? "", endTime: item.endTime ?? "", category: item.category,
-        }, undefined, id);
+        const input: EventInput = { title, description: item.memo, date: start, endDate: item.endDate ?? "", startTime: item.startTime ?? "", endTime: item.endTime ?? "", category: item.category };
+        if (repeat) ({ ids, error } = await writeRepeatingEvent(session.supabase, session.userId, input, repeat, id));
+        else error = await writeEvent(session.supabase, session.userId, input, undefined, id);
       } else {
         const { error: noteError } = await session.supabase.from("notes").insert({ id, user_id: session.userId, title, content: item.memo, category: item.category || "메모" });
         if (noteError) console.error("Failed to save organized note", noteError);
         error = noteError ? "메모를 저장하지 못했습니다." : null;
       }
       if (error) { failed.push(item); reason ||= error; }
-      else rows.push({ table: item.kind === "task" ? "tasks" : item.kind === "event" ? "events" : "notes", id });
+      else rows.push({ table: item.kind === "task" ? "tasks" : item.kind === "event" ? "events" : "notes", ids });
     }
     if (rows.length) refreshCalendar();
     if (failed.length) return { error: `${rows.length ? `${rows.length}개는 등록했고, ` : ""}${failed.length}개는 등록하지 못했어요. ${reason}`, failed };
@@ -303,13 +324,16 @@ export function DashboardPlanning({ initialTasks, moreTasks, events, upcoming, c
   };
 
   const openEvent = (event: CalendarEvent) => setEventEditor({ event, defaultDate: event.date });
-  const taskActions = { onToggle: toggleTask, onOpen: (task: Task) => setTaskEditor({ task, defaultDate: task.dueDate }), onDelete: removeTask };
+  const taskActions = { onToggle: toggleTask, onOpen: (task: Task) => setTaskEditor({ task, defaultDate: task.dueDate }), onDelete: (task: Task) => void removeTask(task) };
   const editingTask = taskEditor?.task ?? null;
   const editingEvent = eventEditor?.event ?? null;
 
+  const home = page === "home";
+
   return <>
-    <div className="dashboard-row dashboard-row-planning">
-      <SmartInput key={inputKey} timeZone={timeZone} onOrganized={handleOrganized} />
+    {!home && <div className="planner-tools"><CalendarSearch version={calendarVersion} onOpenEvent={openEvent} onOpenTask={taskActions.onOpen} /><button type="button" className="button" onClick={() => setImporting(true)}>Google 캘린더 가져오기</button></div>}
+    <div className={`dashboard-row dashboard-row-planning${home ? "" : " planner-row"}`}>
+      {home && <SmartInput key={inputKey} timeZone={timeZone} firstTime={firstTime} onOrganized={handleOrganized} />}
       <DayPanel
         key={day.date}
         date={day.date}
@@ -325,6 +349,7 @@ export function DashboardPlanning({ initialTasks, moreTasks, events, upcoming, c
         onOpenEvent={openEvent}
       />
       <WeeklyCalendar
+        page={page}
         events={events}
         tasks={calendarTasks}
         timeZone={timeZone}
@@ -335,7 +360,7 @@ export function DashboardPlanning({ initialTasks, moreTasks, events, upcoming, c
         onOpenTask={taskActions.onOpen}
       />
     </div>
-    <div className="dashboard-row dashboard-row-focus">
+    {home && <div className="dashboard-row dashboard-row-focus">
       <OpenTasks
         tasks={tasks}
         today={today}
@@ -345,7 +370,8 @@ export function DashboardPlanning({ initialTasks, moreTasks, events, upcoming, c
         onEditCategories={() => setEditingCategories(true)}
       />
       {children}
-    </div>
+    </div>}
+    {importing && <CalendarImportDialog timeZone={timeZone} onClose={() => setImporting(false)} onImported={(message) => { setImporting(false); refreshCalendar(); notify(message); }} />}
     {taskEditor && <TaskDialog
       key={editingTask?.id ?? `new-${taskEditor.defaultDate}`}
       task={editingTask}
@@ -365,6 +391,11 @@ export function DashboardPlanning({ initialTasks, moreTasks, events, upcoming, c
     {editingCategories && <CategoryEditor onClose={() => setEditingCategories(false)} onSaved={categoriesSaved} />}
     {review && <OrganizeDialog result={review} onClose={() => setReview(null)} onRegister={registerReviewed} />}
     {deleteChoices && !review && <DeleteEventsDialog events={deleteChoices} onClose={() => setDeleteChoices(null)} onDelete={deleteChosen} />}
+    {seriesDelete && <SeriesDeleteDialog
+      title={"event" in seriesDelete ? seriesDelete.event.title : seriesDelete.task.title}
+      onClose={() => setSeriesDelete(null)}
+      onDelete={async (scope) => { await ("event" in seriesDelete ? removeEvent(seriesDelete.event, scope) : removeTask(seriesDelete.task, scope)); setSeriesDelete(null); }}
+    />}
     {toast && <Toast message={toast.message} tone={toast.tone} action={toast.action} onDone={() => setToast(null)} />}
   </>;
 }

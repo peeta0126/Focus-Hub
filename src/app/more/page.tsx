@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Icon } from "@/components/common/Icon";
 import { primaryNavigation } from "@/components/layout/navigation";
-import { useState } from "react";
+import { PageHeading } from "@/components/layout/PageHeading";
 import { LibraryEditor } from "@/components/preferences/LibraryEditor";
 import { libraryHref } from "@/lib/preferences";
 import { usePreferences } from "@/lib/usePreferences";
@@ -12,6 +13,13 @@ import "../collection.css";
 export default function MorePage() {
   const { library } = usePreferences();
   const [editing, setEditing] = useState(false);
-  const items = [...primaryNavigation, ...library.map((item) => ({ href: libraryHref(item.id), label: item.name, icon: item.icon, group: "라이브러리" }))];
-  return <main className="page-wrap"><div className="page-heading"><div><span className="eyebrow">YOUR WORKSPACE</span><h1>모든 공간</h1><p>계획부터 기록까지, 필요한 곳으로 이동하세요.</p></div><button type="button" className="button" onClick={() => setEditing(true)}>라이브러리 편집</button></div><div className="more-grid">{items.map((item) => <Link href={item.href} className="card more-link" key={item.href}><span className="more-link-icon"><Icon name={item.icon} /></span><div><strong>{item.label}</strong><small>{item.group}</small></div><Icon name="chevron-right" /></Link>)}<Link href="/settings" className="card more-link"><span className="more-link-icon"><Icon name="settings" /></span><div><strong>설정</strong><small>테마와 기본 환경</small></div><Icon name="chevron-right" /></Link></div>{editing && <LibraryEditor onClose={() => setEditing(false)} />}</main>;
+  const link = (href: string, label: string, icon: Parameters<typeof Icon>[0]["name"]) => <Link href={href} className="more-link" key={href}><span className="more-link-icon"><Icon name={icon} /></span><strong>{label}</strong><Icon name="chevron-right" /></Link>;
+  return <main className="page-wrap">
+    <PageHeading title="더보기">목표와 기록, 설정이 여기 있어요.</PageHeading>
+    <div className="plain-sections more-sections">
+      <section className="card card-pad"><div className="card-header"><h2 className="card-title">메뉴</h2></div>{primaryNavigation.filter((item) => item.href !== "/").map((item) => link(item.href, item.label, item.icon))}{link("/settings", "설정", "settings")}</section>
+      <section className="card card-pad"><div className="card-header"><h2 className="card-title">라이브러리</h2><button type="button" className="card-action" onClick={() => setEditing(true)}>라이브러리 편집</button></div>{library.map((item) => link(libraryHref(item.id), item.name, item.icon))}{!library.length && <p className="day-empty">자료를 모아 둘 곳을 만들어보세요.</p>}</section>
+    </div>
+    {editing && <LibraryEditor onClose={() => setEditing(false)} />}
+  </main>;
 }

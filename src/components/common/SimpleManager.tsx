@@ -8,8 +8,6 @@ import { Modal } from "./Modal";
 import { Toast } from "./Toast";
 import { createClient } from "@/lib/supabase/client";
 import { createUuid } from "@/lib/uuid";
-import { getLocalDateString } from "@/lib/date";
-import { CalendarPicker } from "./CalendarPicker";
 import { LoadingSkeleton } from "./LoadingSkeleton";
 
 export type SimpleValue = string | number | boolean | string[];
@@ -42,13 +40,10 @@ interface SimpleManagerProps {
   toDatabase: (item: SimpleEntity, userId: string) => Record<string, SimpleValue | null>;
   cardMode?: boolean;
   detailBase?: string;
-  isItemLocked?: (item: SimpleEntity) => boolean;
-  lockedItemMessage?: string;
-  mobileTimeline?: boolean;
 }
 
-export function SimpleManager({ table, entityLabel: label, include, colorOf, initial, fields, emptyText, renderMeta, toDatabase, cardMode = false, detailBase, isItemLocked, lockedItemMessage, mobileTimeline = false }: SimpleManagerProps) {
-  const entityLabel = label ?? ({ events: "일정", goals: "목표", habits: "습관", cs_study_logs: "학습 기록", resources: "자료" } as Record<string, string>)[table] ?? "항목";
+export function SimpleManager({ table, entityLabel: label, include, colorOf, initial, fields, emptyText, renderMeta, toDatabase, cardMode = false, detailBase}: SimpleManagerProps) {
+  const entityLabel = label ?? ({ goals: "목표", habits: "습관", cs_study_logs: "학습 기록", resources: "자료" } as Record<string, string>)[table] ?? "항목";
   const [items, setItems] = useState(initial);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -56,7 +51,6 @@ export function SimpleManager({ table, entityLabel: label, include, colorOf, ini
   const [editing, setEditing] = useState<SimpleEntity | null>(null);
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
-  const [selectedDate, setSelectedDate] = useState(getLocalDateString());
   const visible = useMemo(() => items.filter((item) => `${item.title} ${item.description}`.toLowerCase().includes(query.toLowerCase())), [items, query]);
 
   useEffect(() => {
@@ -160,23 +154,19 @@ export function SimpleManager({ table, entityLabel: label, include, colorOf, ini
     window.dispatchEvent(new CustomEvent("focus-hub:data-changed", { detail: { table } }));
   };
 
-  const dateLabel = new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "long", timeZone: "UTC" }).format(new Date(`${selectedDate}T12:00:00Z`));
-  const timelineItems = visible.filter((item) => String(item.eventDate ?? "") === selectedDate).sort((a, b) => String(a.startTime ?? "99:99").localeCompare(String(b.startTime ?? "99:99")));
-
   return <>
     {error && <p className="field-error" role="alert">{error}</p>}
-    {mobileTimeline && <section className="planner-workspace"><div className="planner-search search-wrap"><input className="input" aria-label="일정 검색" placeholder="일정 제목이나 내용 검색" value={query} onChange={(event) => setQuery(event.target.value)} /></div><CalendarPicker selected={selectedDate} onSelect={setSelectedDate} items={visible.map((item) => ({ date: String(item.eventDate), title: item.title, color: colorOf?.(String(item.category ?? "")) }))} /><div className="planner-agenda card card-pad"><div className="card-header"><div><span className="eyebrow">DAILY AGENDA</span><h2 className="card-title">{dateLabel}</h2></div><span className="count-badge">{timelineItems.length}개</span></div><div className="mobile-timeline">{timelineItems.map((item) => <article key={item.id} className="timeline-row"><time>{String(item.startTime || "종일").slice(0, 5)}</time><div className="timeline-card"><div><strong>{item.title}</strong><p>{String(item.startTime || "시간 미정").slice(0, 5)}{item.endTime ? ` – ${String(item.endTime).slice(0, 5)}` : ""}</p>{isItemLocked?.(item) && <Link className="linked-task-hint" href="/tasks">할 일에서 수정 →</Link>}</div><RowActions onEdit={() => { setEditing(item); setOpen(true); }} onRemove={() => remove(item)} disabled={isItemLocked?.(item) ?? false} disabledMessage={lockedItemMessage} /></div></article>)}{loading ? <LoadingSkeleton /> : timelineItems.length === 0 && <div className="timeline-empty">이 날의 일정이 비어 있어요.</div>}</div><button type="button" className="mobile-planner-add" onClick={() => { setEditing(null); setOpen(true); }}>＋ <span>새 일정 추가</span></button></div></section>}
-    <div className={mobileTimeline ? "planner-all-items" : undefined}><div className="toolbar"><div className="search-wrap"><input className="input" aria-label="검색" placeholder="제목이나 내용 검색" value={query} onChange={(event) => setQuery(event.target.value)} /></div><button type="button" className="button primary" onClick={() => { setEditing(null); setOpen(true); }}>＋ 새 {entityLabel}</button></div>
+    <div><div className="toolbar"><div className="search-wrap"><input className="input" aria-label="검색" placeholder="제목이나 내용 검색" value={query} onChange={(event) => setQuery(event.target.value)} /></div><button type="button" className="button primary" onClick={() => { setEditing(null); setOpen(true); }}>＋ 새 {entityLabel}</button></div>
     <div className={cardMode ? "section-grid" : "card content-card data-list"}>
       {visible.map((item) => cardMode ? <article className="card entity-card" key={item.id}>
         {typeof item.thumbnail === "string" && <div className="entity-thumbnail"><AssetImage src={item.thumbnail} alt={`${item.title} 썸네일`} sizes="(max-width: 767px) 100vw, 33vw" /></div>}
         <h3>{detailBase ? <Link href={`${detailBase}/${item.id}`}>{item.title}</Link> : item.title}</h3><p>{item.description}</p>
         {typeof item.progress === "number" && <div className="progress-track"><div className="progress-fill" style={{ width: `${item.progress}%` }} /></div>}
-        <div className="entity-meta"><span>{renderMeta(item)}</span><RowActions onEdit={() => { setEditing(item); setOpen(true); }} onRemove={() => remove(item)} disabled={isItemLocked?.(item) ?? false} disabledMessage={lockedItemMessage} /></div>
-      </article> : <article className="data-row" key={item.id}><div className="data-main"><strong>{/^https?:\/\//.test(String(item.url ?? "")) ? <a href={String(item.url)} target="_blank" rel="noreferrer">{item.title}</a> : item.title}</strong><p>{item.description || renderMeta(item)}</p></div>{renderMeta(item) && <span className="status-pill">{renderMeta(item)}</span>}<RowActions onEdit={() => { setEditing(item); setOpen(true); }} onRemove={() => remove(item)} disabled={isItemLocked?.(item) ?? false} disabledMessage={lockedItemMessage} /></article>)}
-      {loading ? <LoadingSkeleton /> : visible.length === 0 && <div className="empty-state"><div><span>✦</span>{emptyText}</div></div>}
+        <div className="entity-meta"><span>{renderMeta(item)}</span><RowActions onEdit={() => { setEditing(item); setOpen(true); }} onRemove={() => remove(item)} /></div>
+      </article> : <article className="data-row" key={item.id}><div className="data-main"><strong>{/^https?:\/\//.test(String(item.url ?? "")) ? <a href={String(item.url)} target="_blank" rel="noreferrer">{item.title}</a> : item.title}</strong><p>{item.description || renderMeta(item)}</p></div>{item.description && renderMeta(item) && <span className="status-pill">{renderMeta(item)}</span>}<RowActions onEdit={() => { setEditing(item); setOpen(true); }} onRemove={() => remove(item)} /></article>)}
+      {loading ? <LoadingSkeleton /> : visible.length === 0 && <div className="empty-state"><div>{emptyText}</div></div>}
     </div></div>
-    <Modal open={open} title={editing ? `${entityLabel} 수정` : `새 ${entityLabel}`} onClose={close}><EntityForm fields={fields} editing={editing} selectedDate={mobileTimeline ? selectedDate : undefined} colorOf={colorOf} error={error} onCancel={close} onSave={save} /></Modal>
+    <Modal open={open} title={editing ? `${entityLabel} 수정` : `새 ${entityLabel}`} onClose={close}><EntityForm fields={fields} editing={editing} colorOf={colorOf} error={error} onCancel={close} onSave={save} /></Modal>
     {toast && <Toast message={toast} onDone={() => setToast("")} />}
   </>;
 }
@@ -184,7 +174,6 @@ export function SimpleManager({ table, entityLabel: label, include, colorOf, ini
 interface EntityFormProps {
   fields: SimpleField[];
   editing: SimpleEntity | null;
-  selectedDate?: string;
   colorOf?: (category: string) => string | undefined;
   error: string;
   onCancel: () => void;
@@ -192,8 +181,8 @@ interface EntityFormProps {
 }
 
 /** Asks for what this kind of record needs, each field in the way that suits it. */
-function EntityForm({ fields, editing, selectedDate, colorOf, error, onCancel, onSave }: EntityFormProps) {
-  const stored = (field: SimpleField) => String(editing?.[field.key] ?? (field.key === "eventDate" ? selectedDate : undefined) ?? "");
+function EntityForm({ fields, editing, colorOf, error, onCancel, onSave }: EntityFormProps) {
+  const stored = (field: SimpleField) => String(editing?.[field.key] ?? "");
   const starting = (field: SimpleField) => stored(field) || (editing ? "" : field.initialValue ?? "") || (field.type === "select" ? field.options?.[0] ?? "" : "");
   const [picked, setPicked] = useState<Record<string, string>>(() => Object.fromEntries(fields.filter((field) => field.type === "select").map((field) => [field.key, starting(field)])));
 
@@ -232,7 +221,6 @@ function EmojiField({ id, name, label, initialValue, options }: { id: string; na
   </div></div>;
 }
 
-function RowActions({ onEdit, onRemove, disabled = false, disabledMessage }: { onEdit: () => void; onRemove: () => void; disabled?: boolean; disabledMessage?: string }) {
-  const message = disabled ? disabledMessage : undefined;
-  return <div className="row-actions"><button type="button" className="row-action" onClick={onEdit} disabled={disabled} title={message} aria-label={message ? `수정 불가: ${message}` : "수정"}>✎</button><button type="button" className="row-action danger" onClick={onRemove} disabled={disabled} title={message} aria-label={message ? `삭제 불가: ${message}` : "삭제"}>×</button></div>;
+function RowActions({ onEdit, onRemove }: { onEdit: () => void; onRemove: () => void }) {
+  return <div className="row-actions"><button type="button" className="row-action" onClick={onEdit} aria-label="수정">✎</button><button type="button" className="row-action danger" onClick={onRemove} aria-label="삭제">×</button></div>;
 }

@@ -31,6 +31,9 @@ export const BUILT_IN_LIBRARY: LibraryItem[] = [
   { id: "resources", name: "자료 모음", icon: "bookmark" },
 ];
 
+/** Accounts made from this day on start with the general library only; older ones keep the menu they know. */
+const GENERAL_LIBRARY_SINCE = "2027-01-02";
+
 export const DEFAULT_PREFERENCES: Preferences = {
   categories: [
     { name: "일정", color: "blue" },
@@ -50,13 +53,13 @@ function rows(value: unknown): string[][] | null {
   return value.filter((row): row is string[] => Array.isArray(row) && row.every((cell) => typeof cell === "string"));
 }
 
-export function readPreferences(metadata: unknown): Preferences {
+export function readPreferences(metadata: unknown, createdAt?: string): Preferences {
   const saved = (metadata as Record<string, unknown> | null | undefined)?.[PREFERENCES_KEY] as { c?: unknown; l?: unknown } | undefined;
   const categories = rows(saved?.c)?.filter(([name]) => name).slice(0, CATEGORY_LIMIT)
     .map(([name, color]): Category => ({ name, color: HIGHLIGHTS.find((item) => item.id === color)?.id ?? "blue" }));
   const library = rows(saved?.l)?.filter(([id, name]) => id && name).slice(0, LIBRARY_LIMIT)
     .map(([id, name, icon]): LibraryItem => ({ id, name, icon: LIBRARY_ICONS.find((item) => item === icon) ?? "bookmark" }));
-  return { categories: categories?.length ? categories : DEFAULT_PREFERENCES.categories, library: library ?? DEFAULT_PREFERENCES.library };
+  return { categories: categories?.length ? categories : DEFAULT_PREFERENCES.categories, library: library ?? (createdAt && createdAt >= GENERAL_LIBRARY_SINCE ? BUILT_IN_LIBRARY.filter((item) => item.id !== "cs") : DEFAULT_PREFERENCES.library) };
 }
 
 export function packPreferences({ categories, library }: Preferences) {

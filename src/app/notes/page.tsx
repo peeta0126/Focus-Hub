@@ -1,3 +1,4 @@
 import { NotesManager } from "@/components/notes/NotesManager";
+import { PageHeading } from "@/components/layout/PageHeading";
 import "../collection.css";
-export default function NotesPage() { return <main className="page-wrap"><div className="page-heading"><div><h1>노트</h1><p>아이디어와 배운 내용을 가볍게 기록하고 검색하세요.</p></div></div><NotesManager /></main>; }
+export default function NotesPage() { return <main className="page-wrap"><PageHeading title="노트">떠오른 생각과 안내문을 적어 두세요.</PageHeading><NotesManager /></main>; }

@@ -24,7 +24,7 @@ async function login(page: Page, address = email, secret = password) {
 
 async function logout(page: Page) {
   await page.goto("/settings"); // The phone dashboard has only an account button, which leads here.
-  await page.getByRole("button", { name: /^(로그아웃|나가기)$/ }).filter({ visible: true }).click();
+  await page.getByRole("main").getByRole("button", { name: "로그아웃", exact: true }).click();
   await expect(page).toHaveURL("/login");
 }
 

@@ -49,7 +49,7 @@
 
 /* Navigation */
 :root[data-character] .sidebar { background: var(--sky); border-right: 0; }
-:root[data-character] .sidebar :is(.nav-label, .nav-link, .brand-caption, .sidebar-note) { color: var(--text-secondary); }
+:root[data-character] .sidebar :is(.nav-label, .nav-link, .sidebar-note) { color: var(--text-secondary); }
 :root[data-character] .sidebar .nav-link.active { background: var(--surface); color: var(--accent); }
 :root[data-character] .sidebar .nav-link:hover { background: color-mix(in srgb, var(--surface) 60%, transparent); }
 :root[data-character] .sidebar-footer { border-color: transparent; }
@@ -65,6 +65,7 @@
 :root[data-character] .mobile-nav-icon::before { content: ""; width: 26px; height: 26px; background: currentColor; mask: var(--art-icon) center / contain no-repeat; }
 [data-icon="home"] { --art-icon: url("/assets/themes/v1/icons/home.svg"); }
 [data-icon="tasks"] { --art-icon: url("/assets/themes/v1/icons/tasks.svg"); }
+[data-icon="calendar"] { --art-icon: url("/assets/themes/v1/icons/calendar.svg"); }
 [data-icon="habit"] { --art-icon: url("/assets/themes/v1/icons/habit.svg"); }
 [data-icon="note"] { --art-icon: url("/assets/themes/v1/icons/note.svg"); }
 [data-icon="more"] { --art-icon: url("/assets/themes/v1/icons/more.svg"); }
@@ -78,7 +79,23 @@
 /* Dashboard header: a colored band from the title down to the input, with the character leaning on the input. */
 .mascot, .intro-account { display: none; }
 :root[data-character] #workspace-content { overflow-x: clip; }
-:root[data-character] body:has(.dashboard-page) .topbar::after { display: none; }
+:root[data-character] body:has(:is(.dashboard-page, .page-heading)) .topbar::after { display: none; }
+
+/* Other pages: the same band, with the character looking over its edge. */
+:root[data-character] .page-wrap:has(> .page-heading) { isolation: isolate; padding-top: 12px; }
+:root[data-character] .page-heading { min-height: 112px; margin-bottom: 40px; padding-right: 180px; }
+:root[data-character] .page-heading::before { content: ""; position: absolute; z-index: -2; inset: -40px -100vw 0; background: var(--sky); }
+:root[data-character] .page-heading::after { content: ""; position: absolute; z-index: -1; inset: auto -100vw -16px; height: 30px; background: var(--art-edge) repeat-x center; }
+:root[data-character] .page-heading p { color: var(--text); font-size: 16px; }
+:root[data-character] .mascot.page-mascot { z-index: -2; right: 24px; bottom: -9px; width: 118px; height: 101px; background-image: var(--art-body); }
+:root[data-character] .mascot.page-mascot.paws { z-index: 0; background-image: var(--art-paws); }
+:root[data-character] .highlighted { background: none; position: relative; isolation: isolate; }
+:root[data-character] .highlighted[data-hl]::before { content: ""; position: absolute; z-index: -1; inset: auto 0 1px; height: 13px; background: color-mix(in srgb, var(--hl) 38%, transparent); mask: var(--art-marker) center / 100% 100% no-repeat; }
+:root[data-character] .habit-stat-grid > div, :root[data-character] :is(.habit-month-panel, .habit-day-detail) { border-color: transparent; background: transparent; }
+:root[data-character] .habit-tracker-header h2, :root[data-character] .section-heading h2 { font-size: calc(20px * var(--display-scale)); line-height: 1.2; }
+:root[data-character] .data-main strong { font-size: 17px; font-weight: 400; }
+:root[data-character] .data-main p, :root[data-character] .status-pill { font-size: 14px; }
+:root[data-character] .more-link strong { font-size: 17px; font-weight: 400; }
 :root[data-character] .dashboard-page { isolation: isolate; padding-top: 12px; }
 :root[data-character] :is(.dashboard-intro, .dashboard-overview, .smart-input) { position: relative; }
 :root[data-character] :is(.dashboard-intro, .dashboard-overview, .smart-input)::before { content: ""; position: absolute; z-index: -2; inset: -40px -100vw 0; background: var(--sky); }
@@ -155,13 +172,17 @@
 
 @media (max-width: 767px) {
   :root[data-character] .page-wrap { padding-inline: max(20px, env(safe-area-inset-right)); }
-  :root[data-character] body:has(.dashboard-page) .mobile-header { display: none; }
+  :root[data-character] body:has(:is(.dashboard-page, .page-heading)) .mobile-header { display: none; }
+  :root[data-character] .page-wrap:has(> .page-heading) { padding-top: calc(16px + env(safe-area-inset-top)); }
+  :root[data-character] .page-heading { align-items: center; padding-right: 128px; }
+  :root[data-character] .page-heading p { font-size: 15px; }
+  :root[data-character] .mascot.page-mascot { right: 0; }
   :root[data-character] .dashboard-page { padding-top: calc(16px + env(safe-area-inset-top)); }
   :root[data-character] .dashboard-overview { display: none; }
   /* The character stands beside the text, so the header is at least as tall as the character. */
   :root[data-character] .dashboard-intro { display: block; min-height: 136px; padding: 0 0 14px; }
   :root[data-character] .dashboard-intro h1 { font-size: calc(27px * var(--display-scale)); line-height: 1.3; padding-right: 44px; }
-  :root[data-character] .dashboard-intro .intro-summary { margin-top: 6px; padding-right: 172px; font-size: 16px; }
+  :root[data-character] .dashboard-intro .intro-summary { margin-top: 6px; padding-right: 188px; font-size: 16px; }
   :root[data-character] .intro-summary span { display: block; margin: 0; }
   :root[data-character] .intro-account { display: grid; place-items: center; position: absolute; top: -4px; right: -8px; width: 44px; height: 44px; }
   :root[data-character] .intro-account::before { content: ""; width: 24px; height: 24px; background: currentColor; mask: url("/assets/themes/v1/icons/user.svg") center / contain no-repeat; }
@@ -171,11 +192,15 @@
   :root[data-character] .smart-input::after { bottom: -32px; }
 
   /* No boxes on a phone: sections lie on the page as in a paper planner. */
-  :root[data-character] .dashboard-grid { gap: 48px; }
-  :root[data-character] .dashboard-grid .card { position: relative; padding: 0; border: 0; border-radius: 0; }
+  :root[data-character] :is(.dashboard-grid, .plain-sections) { gap: 48px; }
+  :root[data-character] .plain-sections > .toolbar { margin-bottom: -20px; }
+  :root[data-character] :is(.dashboard-grid, .plain-sections) .card:not(.calendar-search-results) { position: relative; padding: 0; border: 0; border-radius: 0; }
   /* A pencil line across the page where the next section starts; the calendar already follows the header's edge. */
-  :root[data-character] .dashboard-grid .card:not(.weekly-card)::before { content: ""; position: absolute; inset: -28px -20px auto; height: 7px; pointer-events: none; background: color-mix(in srgb, var(--pencil) 60%, var(--surface)); mask: url("/assets/themes/v1/icons/line.svg") center / 100% 100% no-repeat; }
+  :root[data-character] :is(.dashboard-grid .card:not(.weekly-card, .start-card, .calendar-search-results), .plain-sections > * + .card:not(.note-editor), .plain-sections .goal-card + .goal-card, .habit-manager-section)::before { content: ""; position: absolute; inset: -28px -20px auto; height: 7px; pointer-events: none; background: color-mix(in srgb, var(--pencil) 60%, var(--surface)); mask: url("/assets/themes/v1/icons/line.svg") center / 100% 100% no-repeat; }
   :root[data-character] .weekly-card { order: -1; }
+  :root[data-character] .start-card { order: -2; margin-top: 16px; }
+  :root[data-character] .goal-cards { gap: 48px; }
+  :root[data-character] .habit-manager-section { position: relative; }
   /* One quiet line above the week: range, arrows, week or month. */
   :root[data-character] .weekly-card { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; }
   :root[data-character] .dashboard-grid .weekly-card > * { flex: 1 0 100%; min-width: 0; order: 3; margin-inline: 0; }
@@ -229,3 +254,5 @@
 [data-preview="cloud"] { --preview-art: url("/assets/themes/v1/cloud/body.svg"); --preview-line: #3B5F92; --preview-font: 400 19px/1 "Jua", sans-serif; background: #D9ECFD; color: #24406B; }
 [data-preview="bunny"] { --preview-art: url("/assets/themes/v1/bunny/body.svg"); --preview-line: #8A3F58; --preview-font: 700 28px/1 "Dongle", sans-serif; background: #FFDDE6; color: #5A2438; }
 [data-preview="frog"] { --preview-art: url("/assets/themes/v1/frog/body.svg"); --preview-line: #2C5E3A; --preview-font: 700 22px/1 "Gaegu", sans-serif; background: #D3EFD0; color: #1D3A28; }
+/* Seven days have to stay wide enough for a finger on the narrowest phones. */
+@media (max-width: 360px) { :root[data-character] .weekly-card .month-calendar { margin-inline: -17px; } }

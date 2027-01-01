@@ -171,8 +171,26 @@ function shortenTitle(full: string): { title: string; memo: string } {
   return { title: head.length > TITLE_LIMIT ? `${head.slice(0, TITLE_LIMIT - 1).trim()}…` : head, memo: full };
 }
 
-function toItem(line: string, today: string, group: string): OrganizedItem {
+const REPEATS = { 매일: "daily", 매주: "weekly", 매달: "monthly", 매월: "monthly" } as const;
+
+/** "매달 25일" has no month to read a date from: the next 25th. */
+function nextDayOfMonth(day: number, today: string): string | null {
+  const [year, month] = today.split("-").map(Number);
+  for (let step = 0; step < 12; step += 1) {
+    const date = new Date(Date.UTC(year, month - 1 + step, day));
+    const text = date.toISOString().slice(0, 10);
+    if (date.getUTCDate() === day && text >= today) return text;
+  }
+  return null;
+}
+
+function toItem(source: string, today: string, group: string): OrganizedItem {
+  const word = source.match(/(매일|매주|매달|매월)(?=\s)/)?.[1] as keyof typeof REPEATS | undefined;
+  const monthDay = word && REPEATS[word] === "monthly" ? source.match(/(?:매달|매월)\s+(\d{1,2})일(?:에|마다)?/) : null;
+  const repeat = word ? REPEATS[word] : "none";
+  const line = word ? source.replace(monthDay?.[0] ?? word, " ").replace(/\s+/g, " ").trim() : source;
   const found = extract(line, today);
+  if (word) found.date = (monthDay && nextDayOfMonth(Number(monthDay[1]), today)) || found.date || today;
   const { title, memo } = shortenTitle(cleanTitle(found.rest, line));
   const isEvent = Boolean(found.endDate)
     || (Boolean(found.date) && !DEADLINE_WORDS.test(line) && (Boolean(found.startTime) || EVENT_WORDS.test(line)));
@@ -188,6 +206,8 @@ function toItem(line: string, today: string, group: string): OrganizedItem {
     category: isEvent ? eventCategory(line) : taskCategory(line),
     priority: URGENT_WORDS.test(line) ? "high" : "medium",
     memo,
+    repeat,
+    repeatUntil: null,
   };
 }
 

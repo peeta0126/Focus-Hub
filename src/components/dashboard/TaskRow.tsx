@@ -19,11 +19,11 @@ function dueLabel(task: Task, today: string) {
   return `${year}${Number(task.dueDate.slice(5, 7))}월 ${Number(task.dueDate.slice(8))}일${time}까지`;
 }
 
-export function TaskRow({ task, today, label = task.title, onToggle, onOpen, onDelete }: TaskActions & { task: Task; today: string; label?: string }) {
+export function TaskRow({ task, today, label = task.title, color, onToggle, onOpen, onDelete }: TaskActions & { task: Task; today: string; label?: string; /** Highlighter color of the category, where the list is not split by category. */ color?: string }) {
   const done = task.status === "done";
   return <div className={`task-row ${done ? "done" : ""}`}>
     <button type="button" className="task-check" aria-pressed={done} aria-label={`${task.title} 완료 처리`} onClick={() => onToggle(task)}>{done ? "✓" : ""}</button>
-    <button type="button" className="task-main" onClick={() => onOpen(task)}><strong>{label}</strong><span className="task-meta"><span className="task-category">{task.category} · </span><span className={!done && task.dueDate && task.dueDate < today ? "overdue" : undefined}>{dueLabel(task, today)}</span></span></button>
+    <button type="button" className="task-main" onClick={() => onOpen(task)}><strong>{color ? <span className="highlighted" data-hl={color}>{label}</span> : label}</strong><span className="task-meta">{task.seriesId && <span className="task-repeat">반복 · </span>}<span className="task-category">{task.category} · </span><span className={!done && task.dueDate && task.dueDate < today ? "overdue" : undefined}>{dueLabel(task, today)}</span></span></button>
     <span className={`priority ${task.priority}`}>{PRIORITY_LABEL[task.priority]}</span>
     <div className="task-row-actions">
       <button type="button" className="row-icon" aria-label={`${task.title} 수정`} title="수정" onClick={() => onOpen(task)}>✎</button>

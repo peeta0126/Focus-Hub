@@ -72,7 +72,7 @@ test("an existing cache-first worker cannot mix old CSS with the redesigned app"
   await expect(page.locator(".daily-stats")).toHaveCSS("display", "grid");
   await expect(page.locator(".daily-stat").first()).toHaveCSS("display", info.project.name === "mobile" ? "flex" : "grid");
   await expect(page.locator(".dashboard-intro")).toHaveCSS("display", "flex");
-  if (info.project.name === "mobile") await expect(page.locator(".brand-caption")).toBeHidden();
-  else await expect(page.locator(".brand-caption")).toBeVisible();
+  if (info.project.name === "mobile") await expect(page.locator(".sidebar")).toBeHidden();
+  else await expect(page.locator(".sidebar")).toBeVisible();
   await page.screenshot({ path: `test-results/cache-recovered-${info.project.name}.png`, fullPage: true, caret: "initial" });
 });

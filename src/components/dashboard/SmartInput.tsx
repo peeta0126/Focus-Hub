@@ -4,14 +4,19 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@/components/common/Icon";
 import { ORGANIZE_MAX_LENGTH, type OrganizeResponse } from "@/lib/organize";
 
+/** Shown to a new account; a tap puts one in the box. */
+const EXAMPLES = ["내일 3시 팀플 회의", "금요일까지 과제 제출", "매주 화요일 7시 운동"];
+
 interface SmartInputProps {
   timeZone: string;
+  /** Nothing was written down yet: show what can be typed. */
+  firstTime?: boolean;
   /** Registers, deletes or previews the result; resolves to true when the text is dealt with and can be cleared. */
   onOrganized: (result: OrganizeResponse) => Promise<boolean>;
 }
 
 /** One free-form box: rough sentences or a pasted message become events, tasks and notes. Enter adds a line; only the button sends. */
-export function SmartInput({ timeZone, onOrganized }: SmartInputProps) {
+export function SmartInput({ timeZone, firstTime = false, onOrganized }: SmartInputProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   /** A search or delete request that worked but found nothing. */
@@ -66,6 +71,7 @@ export function SmartInput({ timeZone, onOrganized }: SmartInputProps) {
       <button type="submit" className="smart-submit" disabled={!text.trim() || busy}>{search ? (busy ? "찾는 중…" : "찾기") : busy ? "정리 중…" : "정리"}</button>
       <span className="mascot mascot-paws" aria-hidden="true" />
     </div>
+    {firstTime && !text && <div className="smart-examples" role="group" aria-label="이렇게 적어보세요">{EXAMPLES.map((example) => <button key={example} type="button" onClick={() => { setText(example); field.current?.focus(); }}>{example}</button>)}</div>}
     {notFound && <p className="smart-note" role="status">{notFound}</p>}
     {error && <p className="field-error" role="alert">{error}</p>}
   </form>;

@@ -19,7 +19,7 @@ function start() {
   if (started) return;
   started = true;
   // Fires right away with the stored session, then on sign-in, sign-out, refresh and updateUser, also from other tabs.
-  createClient()?.auth.onAuthStateChange((_event, session) => publish(readPreferences(session?.user.user_metadata)));
+  createClient()?.auth.onAuthStateChange((_event, session) => publish(readPreferences(session?.user.user_metadata, session?.user.created_at)));
 }
 
 function subscribe(listener: () => void) {
@@ -39,7 +39,7 @@ export async function savePreferences(part: Partial<Preferences>): Promise<strin
   if (!supabase) return "데이터베이스 연결 설정을 확인해주세요.";
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return "로그인 정보를 확인하지 못했습니다.";
-  const next = { ...readPreferences(user.user_metadata), ...part };
+  const next = { ...readPreferences(user.user_metadata, user.created_at), ...part };
   const { error } = await supabase.auth.updateUser({ data: packPreferences(next) });
   if (error) { console.error("Failed to save preferences", error); return "저장하지 못했습니다. 다시 시도해주세요."; }
   publish(next);

@@ -12,6 +12,8 @@ export interface Task {
   dueTime?: string;
   /** The goal this task is a step of. */
   goalId?: string;
+  /** Shared by the repetitions of one repeating task. */
+  seriesId?: string;
 }
 
 export interface Goal {
@@ -52,4 +54,6 @@ export interface CalendarEvent {
   endTime: string;
   category: string;
   sourceTaskId?: string;
+  /** Shared by the repetitions of one repeating event. */
+  seriesId?: string;
 }

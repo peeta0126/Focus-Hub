@@ -7,9 +7,13 @@ import { addDaysToDateString, getLocalDateString } from "@/lib/date";
 import { eventCoversDate, eventTime, fetchEventsOverlapping, layoutSpans, type EventSpan } from "@/lib/events";
 import { usePreferences } from "@/lib/usePreferences";
 import { createClient } from "@/lib/supabase/client";
-import type { CalendarEvent, Priority, Task, TaskStatus } from "@/lib/types";
+import { mapTaskRow } from "@/lib/tasks";
+import type { CalendarEvent, Task } from "@/lib/types";
 
-const VIEW_STORAGE_KEY = "focus-hub:calendar-view:v1";
+/** The home calendar starts with the week, the calendar page with the month; each remembers its own choice. */
+const VIEW_STORAGE_KEY = { home: "focus-hub:calendar-view:v1", calendar: "focus-hub:planner-view:v1" };
+const DEFAULT_VIEW: Record<CalendarPage, CalendarView> = { home: "week", calendar: "month" };
+type CalendarPage = keyof typeof VIEW_STORAGE_KEY;
 const VIEW_CHANGE_EVENT = "focus-hub:calendar-view-changed";
 const weekLabels = ["월", "화", "수", "목", "금", "토", "일"];
 const monthLabels = ["일", "월", "화", "수", "목", "금", "토"];
@@ -61,15 +65,13 @@ function subscribeToView(callback: () => void) {
   };
 }
 
-function getViewSnapshot(): CalendarView {
-  return window.localStorage.getItem(VIEW_STORAGE_KEY) === "month" ? "month" : "week";
-}
-
-function getServerViewSnapshot(): CalendarView {
-  return "week";
+function getViewSnapshot(page: CalendarPage): CalendarView {
+  const saved = window.localStorage.getItem(VIEW_STORAGE_KEY[page]);
+  return saved === "month" || saved === "week" ? saved : DEFAULT_VIEW[page];
 }
 
 interface WeeklyCalendarProps {
+  page?: CalendarPage;
   events?: CalendarEvent[];
   tasks?: Task[];
   timeZone?: string;
@@ -81,14 +83,14 @@ interface WeeklyCalendarProps {
   onOpenTask?: (task: Task) => void;
 }
 
-export function WeeklyCalendar({ events: initialEvents = [], tasks: initialTasks = [], timeZone, version = 0, onSelect, onAddEvent, onOpenEvent, onOpenTask }: WeeklyCalendarProps) {
+export function WeeklyCalendar({ page = "home", events: initialEvents = [], tasks: initialTasks = [], timeZone, version = 0, onSelect, onAddEvent, onOpenEvent, onOpenTask }: WeeklyCalendarProps) {
   const today = getLocalDateString(timeZone);
   const { colorOf } = usePreferences();
   const initialRange = getCalendarRange(today, "week");
-  const cache = useRef(new Map<string, CalendarData>([[rangeKey("week", initialRange.start, initialRange.end), { events: initialEvents, tasks: initialTasks }]]));
+  const cache = useRef(new Map<string, CalendarData>(page === "home" ? [[rangeKey("week", initialRange.start, initialRange.end), { events: initialEvents, tasks: initialTasks }]] : []));
   const requestId = useRef(0);
   const loadedVersion = useRef(version);
-  const view = useSyncExternalStore(subscribeToView, getViewSnapshot, getServerViewSnapshot);
+  const view = useSyncExternalStore(subscribeToView, () => getViewSnapshot(page), () => DEFAULT_VIEW[page]);
   const supabase = useMemo(() => createClient(), []);
   const [selectedDate, setSelectedDate] = useState(today);
   const [data, setData] = useState<CalendarData>({ events: initialEvents, tasks: initialTasks });
@@ -140,13 +142,13 @@ export function WeeklyCalendar({ events: initialEvents = [], tasks: initialTasks
       const userId = authData.user.id;
       const [eventsResult, tasksResult] = await Promise.all([
         fetchEventsOverlapping(supabase, userId, range.start, range.end),
-        supabase.from("tasks").select("id,title,description,status,priority,category,due_date,due_time").eq("user_id", userId).gte("due_date", range.start).lte("due_date", range.end).order("due_date").order("due_time", { nullsFirst: false }),
+        supabase.from("tasks").select("*").eq("user_id", userId).gte("due_date", range.start).lte("due_date", range.end).order("due_date").order("due_time", { nullsFirst: false }),
       ]);
       if (eventsResult.error) throw eventsResult.error;
       if (tasksResult.error) throw tasksResult.error;
       const nextData: CalendarData = {
         events: eventsResult.events,
-        tasks: (tasksResult.data ?? []).map((row): Task => ({ id: row.id, title: row.title, description: row.description, status: row.status as TaskStatus, priority: row.priority as Priority, category: row.category, dueDate: row.due_date, dueTime: row.due_time ?? undefined })),
+        tasks: (tasksResult.data ?? []).map(mapTaskRow),
       };
       if (currentRequest !== requestId.current) return;
       cache.current.set(key, nextData);
@@ -186,9 +188,9 @@ export function WeeklyCalendar({ events: initialEvents = [], tasks: initialTasks
   }), [data.events, dates]);
 
   const setCalendarView = useCallback((nextView: CalendarView) => {
-    window.localStorage.setItem(VIEW_STORAGE_KEY, nextView);
+    window.localStorage.setItem(VIEW_STORAGE_KEY[page], nextView);
     window.dispatchEvent(new Event(VIEW_CHANGE_EVENT));
-  }, []);
+  }, [page]);
   const move = useCallback((amount: number) => {
     setSelectedDate((current) => view === "week" ? addDaysToDateString(current, amount * 7) : shiftMonth(current, amount));
   }, [view]);

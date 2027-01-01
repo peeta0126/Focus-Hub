@@ -39,3 +39,27 @@ self.addEventListener("fetch", (event) => {
     return response;
   })));
 });
+
+// Reminders sent by supabase/functions/reminders.
+self.addEventListener("push", (event) => {
+  let message = {};
+  try { message = event.data ? event.data.json() : {}; } catch { /* Shown with the plain title below. */ }
+  event.waitUntil(self.registration.showNotification(message.title || "Focus Hub", {
+    body: message.body || "",
+    tag: message.tag,
+    icon: "/icons/icon-192.png",
+    data: { url: message.url || "/" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/", self.location.origin);
+  const url = target.origin === self.location.origin ? target.href : self.location.origin;
+  event.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({ type: "window" });
+    if (!open) { await self.clients.openWindow(url); return; }
+    await open.focus();
+    await open.navigate(url).catch(() => undefined);
+  })());
+});

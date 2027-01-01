@@ -1,6 +1,5 @@
 "use client";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { DateField } from "@/components/common/fields";
 import { FillShapes } from "@/components/common/FillShape";
@@ -12,20 +11,11 @@ import { TaskRow } from "@/components/dashboard/TaskRow";
 import { addDaysToDateString, emptyStringToNull, getLocalDateString } from "@/lib/date";
 import { byTargetDate, daysLeftLabel, fetchSteps, mapGoal, type Step } from "@/lib/goals";
 import { defaultCategory } from "@/lib/preferences";
-import { createClient } from "@/lib/supabase/client";
+import { getSession } from "@/lib/session";
 import { deleteTask, saveTask, setTaskStatus } from "@/lib/tasks";
 import type { Goal, Task } from "@/lib/types";
 import { usePreferences } from "@/lib/usePreferences";
 import { createUuid } from "@/lib/uuid";
-
-type Session = { supabase: SupabaseClient; userId: string } | { error: string };
-
-async function getSession(): Promise<Session> {
-  const supabase = createClient();
-  if (!supabase) return { error: "데이터베이스 연결 설정을 확인해주세요." };
-  const { data: { user }, error } = await supabase.auth.getUser();
-  return error || !user ? { error: "로그인 정보를 확인하지 못했습니다." } : { supabase, userId: user.id };
-}
 
 const inDueOrder = (steps: Step[]) => [...steps].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
@@ -163,7 +153,7 @@ export function GoalManager() {
 
   const sorted = [...goals].sort(byTargetDate);
   const reached = sorted.filter((goal) => goal.status === "completed");
-  return <>
+  return <div className="plain-sections">
     <div className="toolbar"><button type="button" className="button primary" onClick={() => setGoalEditor({ goal: null })}>＋ 새 목표</button></div>
     {error && <p className="field-error" role="alert">{error}</p>}
     {stepsMissing && <p className="editor-hint" role="status">단계를 저장할 준비가 아직 끝나지 않았어요. 목표의 이름과 날짜는 지금도 정할 수 있어요.</p>}
@@ -171,9 +161,9 @@ export function GoalManager() {
     {!loading && !error && goals.length === 0 && <div className="empty-state"><div>이루고 싶은 목표와 날짜를 정하고,<br />작은 단계로 나눠보세요.</div></div>}
     {reached.length > 0 && <details className="goal-reached"><summary>이룬 목표 {reached.length}개</summary><div className="goal-cards">{reached.map(card)}</div></details>}
     {goalEditor && <GoalDialog goal={goalEditor.goal} onClose={() => setGoalEditor(null)} onSave={saveGoal} />}
-    {stepEditor && <TaskDialog task={stepEditor} defaultDate={stepEditor.dueDate} onClose={() => setStepEditor(null)} onSave={saveStep} onDelete={() => removeStep(stepEditor)} />}
+    {stepEditor && <TaskDialog repeatable={false} task={stepEditor} defaultDate={stepEditor.dueDate} onClose={() => setStepEditor(null)} onSave={saveStep} onDelete={() => removeStep(stepEditor)} />}
     {toast && <Toast message={toast.message} tone={toast.tone} onDone={() => setToast(null)} />}
-  </>;
+  </div>;;
 }
 
 function StepForm({ goal, defaultDate, onAdd }: { goal: Goal; defaultDate: string; onAdd: (goal: Goal, title: string, dueDate: string) => Promise<boolean> }) {
