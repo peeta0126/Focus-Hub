@@ -26,6 +26,9 @@ export async function GET(request: NextRequest) {
     } else if (code && (!type || type === "recovery")) {
       const { error } = await supabase.auth.exchangeCodeForSession(code);
       if (!error) return redirect(destination);
+      // The code exists only once the address is confirmed, but it signs in just the browser that signed up.
+      // Opening the mail on a phone ends here, so ask for the password instead of reporting a broken link.
+      if (!type) return redirect("/login?confirmed=1");
     }
   } catch {
     // Never include tokens or provider errors in URLs or logs.

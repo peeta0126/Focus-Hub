@@ -48,6 +48,9 @@ test("public routes, protected routes, invalid links, field validation and respo
   await page.goto("/auth/confirm?token_hash=bad&type=signup&next=https://example.com");
   await expect(page).toHaveURL("/login?error=confirmation");
   await expect(page.locator("form").getByRole("alert")).toContainText("인증 링크");
+  await page.goto("/auth/confirm?code=opened-in-another-browser");
+  await expect(page).toHaveURL("/login?confirmed=1");
+  await expect(page.getByRole("status")).toContainText("이메일 인증이 끝났어요");
   await page.goto("/auth/confirm?type=recovery&token_hash=expired");
   await expect(page).toHaveURL("/forgot-password?error=session");
   await page.goto("/signup");
