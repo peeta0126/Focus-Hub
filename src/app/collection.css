@@ -75,14 +75,17 @@
 .habit-day-detail-head h3 { margin: 4px 0 0; font-size: .86rem; }
 .habit-day-detail-head > span { color: var(--text); font: 700 12px ui-monospace, monospace; }
 .habit-record-list { max-height: 345px; overflow-y: auto; display: grid; margin-top: 5px; }
-.habit-record-list > div { min-width: 0; min-height: 51px; display: grid; grid-template-columns: 20px 24px minmax(0, 1fr) auto; align-items: center; gap: 7px; border-bottom: 1px solid var(--line); }
-.habit-record-list > div:last-of-type { border-bottom: 0; }
+.habit-record { width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; min-width: 0; min-height: 51px; display: grid; grid-template-columns: 20px 24px minmax(0, 1fr) auto; align-items: center; gap: 7px; border-bottom: 1px solid var(--line); }
+.habit-record:last-of-type { border-bottom: 0; }
+.habit-record:not(:disabled):hover strong { color: var(--primary); }
+.habit-record:focus-visible { outline-offset: -2px; }
+.habit-record:disabled { cursor: default; }
 .habit-record-check { width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid #42546b; border-radius: 4px; color: var(--on-accent); font-size: 12px; }
-.habit-record-list > div.done .habit-record-check { border-color: var(--primary); background: var(--primary); }
+.habit-record.done .habit-record-check { border-color: var(--primary); background: var(--primary); }
 .habit-record-icon { font-size: .9rem; }
 .habit-record-list strong { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
 .habit-record-list small { color: var(--muted); font-size: 12px; }
-.habit-record-list > div.done small { color: var(--primary); }
+.habit-record.done small { color: var(--primary); }
 .habit-empty { margin: 30px 8px; color: var(--subtext); font-size: 12px; line-height: 1.6; text-align: center; }
 .habit-manager-section { margin-top: 26px; }
 .section-heading { margin-bottom: 12px; }
@@ -136,7 +139,7 @@
   .habit-day-detail-head h3 { font-size: 1rem; }
   .habit-day-detail-head > span { font-size: .76rem; }
   .habit-record-list { max-height: 330px; }
-  .habit-record-list > div { min-height: 59px; grid-template-columns: 24px 28px minmax(0, 1fr) auto; gap: 8px; }
+  .habit-record { min-height: 59px; grid-template-columns: 24px 28px minmax(0, 1fr) auto; gap: 8px; }
   .habit-record-check { width: 22px; height: 22px; }
   .habit-record-icon { font-size: 1.1rem; }
   .habit-record-list strong { font-size: .86rem; }

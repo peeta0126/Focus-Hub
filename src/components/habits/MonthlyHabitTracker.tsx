@@ -27,6 +27,8 @@ export function MonthlyHabitTracker() {
   const [error, setError] = useState(() => supabase ? "" : "습관 기록 연결 설정을 확인해주세요.");
   const [refreshKey, setRefreshKey] = useState(0);
   const requestId = useRef(0);
+  const saving = useRef(0);
+  const [saveError, setSaveError] = useState("");
 
   const monthRange = useMemo(() => getMonthRange(monthDate), [monthDate]);
   const calendarRange = useMemo(() => getCalendarRange(monthDate, "month"), [monthDate]);
@@ -129,6 +131,24 @@ export function MonthlyHabitTracker() {
     setSelectedDate(today);
   }, [today]);
 
+  const toggle = async (habit: TrackedHabit, date: string, completed: boolean) => {
+    const show = (value: boolean) => setRecords((current) => [...current.filter((record) => record.habitId !== habit.id || record.date !== date), { habitId: habit.id, date, completed: value }]);
+    requestId.current += 1; // What is being loaded right now does not know about this change.
+    setLoading(false);
+    saving.current += 1;
+    setSaveError("");
+    show(completed);
+    const { data: { session } } = await supabase!.auth.getSession();
+    const result = session ? await supabase!.from("habit_records").upsert({ user_id: session.user.id, habit_id: habit.id, date, completed }, { onConflict: "habit_id,date" }) : { error: new Error("Not authenticated") };
+    saving.current -= 1;
+    if (result.error) {
+      console.error("Failed to update habit record", result.error);
+      show(!completed);
+      setSaveError("습관 기록을 저장하지 못했어요. 다시 시도해주세요.");
+    }
+    if (!saving.current) setRefreshKey((current) => current + 1);
+  };
+
   const monthLabel = new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${monthDate}T12:00:00Z`));
   const selectedDateLabel = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", weekday: "long", timeZone: "UTC" }).format(new Date(`${selectedDate}T12:00:00Z`));
   const selectedCompletions = completedByDate.get(selectedDate) ?? new Set<string>();
@@ -167,7 +187,7 @@ export function MonthlyHabitTracker() {
         <div className="habit-legend" role="group" aria-label="그림이 뜻하는 것"><span><FillShape part={0} />아직</span><span><FillShape part={.5} />절반</span><span><FillShape part={1} />모두 완료</span></div>
         {selectedHabit?.frequency === "weekly" ? <p className="habit-method-note">일주일에 {selectedHabit.targetCount}번을 기준으로 달성률을 계산해요. 매일 하는 습관만 연속 기록이 나와요.</p> : selectedHabitId === "all" ? <p className="habit-method-note">연속 기록은 위에서 습관을 하나 고르면 볼 수 있어요.</p> : <p className="habit-method-note">습관을 만든 날부터 오늘까지로 달성률을 계산해요.</p>}
       </div>
-      <aside className="habit-day-detail" aria-live="polite"><div className="habit-day-detail-head"><div><span>선택한 날짜</span><h3>{selectedDateLabel}</h3></div><span>{selectedCompletions.size} / {habits.length}</span></div>{habits.length > 0 && <FillShapes done={selectedCompletions.size} total={habits.length} />}<div className="habit-record-list">{habits.map((habit) => { const done = selectedCompletions.has(habit.id); return <div key={habit.id} className={done ? "done" : ""}><span className="habit-record-check" aria-hidden="true">{done ? "✓" : ""}</span><span className="habit-record-icon">{habit.icon}</span><strong title={habit.title}>{habit.title}</strong><small>{done ? "완료" : selectedDate > today ? "예정" : "미완료"}</small></div>; })}{!loading && habits.length === 0 ? <p className="habit-empty">습관을 만들면 여기에 기록이 쌓여요.</p> : null}</div></aside>
+      <aside className="habit-day-detail" aria-live="polite"><div className="habit-day-detail-head"><div><span>선택한 날짜</span><h3>{selectedDateLabel}</h3></div><span>{selectedCompletions.size} / {habits.length}</span></div>{habits.length > 0 && <FillShapes done={selectedCompletions.size} total={habits.length} />}<div className="habit-record-list">{habits.map((habit) => { const done = selectedCompletions.has(habit.id); return <button type="button" key={habit.id} className={done ? "habit-record done" : "habit-record"} aria-pressed={done} disabled={selectedDate > today && !done} onClick={() => void toggle(habit, selectedDate, !done)}><span className="habit-record-check" aria-hidden="true">{done ? "✓" : ""}</span><span className="habit-record-icon">{habit.icon}</span><strong title={habit.title}>{habit.title}</strong><small>{done ? "완료" : selectedDate > today ? "예정" : "미완료"}</small></button>; })}{!loading && habits.length === 0 ? <p className="habit-empty">습관을 만들면 여기에 기록이 쌓여요.</p> : null}</div>{saveError && <p className="field-error" role="alert">{saveError}</p>}</aside>
     </div>
   </section>;
 }

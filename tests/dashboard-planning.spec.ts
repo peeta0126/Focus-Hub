@@ -48,7 +48,9 @@ test("tasks are added, edited and deleted from the dashboard", async ({ page, re
 
 test("a multi-day event is added from the calendar and is drawn once across its days", async ({ page, request }, info) => {
   const calendar = page.locator(".weekly-card");
-  await calendar.getByRole("button", { name: "월간", exact: true }).click();
+  const monthly = calendar.getByRole("button", { name: "월간", exact: true });
+  // On a slow machine the first click can come before the page listens to it.
+  await expect(async () => { await monthly.click(); await expect(monthly).toHaveAttribute("aria-pressed", "true", { timeout: 1000 }); }).toPass();
   await page.locator(".tasks-card").getByRole("button", { name: "+ 이 날에 일정 추가" }).click();
   const dialog = page.getByRole("dialog");
   // Tuesday to Thursday of the week holding the 15th: always one row of the visible month.

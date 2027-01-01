@@ -165,8 +165,8 @@
 :root[data-character] .fill-shape::before, :root[data-character] .fill-shape::after { inset: 0; border: 0; border-radius: 0; background: var(--art-stamp) center / contain no-repeat; }
 :root[data-character] .fill-shape::after { background-image: var(--art-stamped); /* The drawing leaves a margin above and below. */ clip-path: inset(calc(14% + var(--empty) * .68) 0 0 0); }
 :root[data-character] .habit-record-check { border: 0; background: var(--art-check) center / contain no-repeat; font-size: 0; width: 26px; height: 26px; }
-:root[data-character] .habit-record-list > div.done .habit-record-check { background: var(--art-checked) center / contain no-repeat; }
-:root[data-character] .habit-record-list > div { grid-template-columns: 26px 24px minmax(0, 1fr) auto; }
+:root[data-character] .habit-record.done .habit-record-check { background: var(--art-checked) center / contain no-repeat; }
+:root[data-character] .habit-record { grid-template-columns: 26px 24px minmax(0, 1fr) auto; }
 :root[data-character] .habit-day { border-radius: 14px 12px 15px 11px / 12px 15px 11px 14px; }
 :root[data-character] .habit-day.today { border-color: var(--accent); box-shadow: none; }
 

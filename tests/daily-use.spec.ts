@@ -228,3 +228,35 @@ test("reminders are turned on, changed and turned off for this device", async ({
   await expect(page.getByRole("button", { name: "이 기기에서 알림 켜기" })).toBeVisible();
   expect((await stored(page)).push_subscriptions).toHaveLength(0);
 });
+
+test("a habit is checked from the habits page, for today or an earlier day", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/habits");
+  await page.getByRole("button", { name: "＋ 새 습관" }).or(page.getByRole("main").getByRole("button", { name: /^＋/ })).first().click();
+  await page.getByRole("dialog").getByLabel("습관 이름").fill("물 마시기");
+  await page.getByRole("dialog").getByRole("button", { name: "저장", exact: true }).click();
+  const row = page.locator(".habit-day-detail").getByRole("button", { name: /물 마시기/ });
+  await expect(row).toHaveAttribute("aria-pressed", "false");
+  await row.click();
+  await expect(row).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".habit-day.today b")).toHaveText("1/1");
+  await expect.poll(async () => (await stored(page)).habit_records[0]).toMatchObject({ date: day(), completed: true });
+  await page.reload();
+  await expect(row).toHaveAttribute("aria-pressed", "true");
+  await row.click();
+  await expect.poll(async () => (await stored(page)).habit_records[0]).toMatchObject({ completed: false });
+  // An earlier day can be filled in, a later one cannot.
+  await page.getByRole("button", { name: "이전 달" }).click();
+  await row.click();
+  await expect.poll(async () => (await stored(page)).habit_records.filter((record: { completed: boolean }) => record.completed).length).toBe(1);
+  await page.getByRole("button", { name: "다음 달" }).click();
+  await page.getByRole("button", { name: "다음 달" }).click();
+  await expect(row).toBeDisabled();
+  // A failed save goes back.
+  await page.getByRole("button", { name: "오늘", exact: true }).click();
+  await expect(row).toHaveAttribute("aria-pressed", "false");
+  await page.route("**/rest/v1/habit_records**", (route) => route.request().method() === "POST" ? route.fulfill({ status: 500, json: { message: "no" } }) : route.fallback());
+  await row.click();
+  await expect(page.locator(".habit-day-detail").getByRole("alert")).toBeVisible();
+  await expect(row).toHaveAttribute("aria-pressed", "false");
+});
