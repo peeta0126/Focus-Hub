@@ -617,5 +617,7 @@ as $$
 $$;
 revoke all on function public.claim_due_reminders(timestamptz) from public, anon, authenticated;
 grant execute on function public.claim_due_reminders(timestamptz) to service_role;
+-- It runs as the sender (service role, server only), which has to read what is due.
+grant select on public.events, public.tasks, public.settings to service_role;
 
 notify pgrst, 'reload schema';
