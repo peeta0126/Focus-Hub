@@ -10,6 +10,7 @@ const TRANSFERS = [
   { name: "Supabase Pte. Ltd.", contact: "privacy@supabase.com", country: "일본(도쿄)", items: "이메일, 암호화된 비밀번호, 저장한 모든 기록, 접속 기록", when: "가입하고 이용할 때마다", purpose: "로그인 처리와 기록 저장", period: "탈퇴할 때까지" },
   { name: "Vercel Inc.", contact: "privacy@vercel.com", country: "일본(도쿄), 미국", items: "IP 주소, 브라우저 정보, 접속 기록, 화면을 보여주려고 잠시 거쳐 가는 내용", when: "사이트에 접속할 때마다", purpose: "웹사이트 운영", period: "Vercel의 접속 기록 보관 기간까지" },
   { name: "OpenAI", contact: "dsar@openai.com", country: "미국", items: "입력창에 적은 글, 카테고리 이름, 시간대. 일정 삭제를 부탁하면 그 기간의 일정 제목, 날짜, 시간, 카테고리", when: "입력창에서 정리나 찾기를 누를 때", purpose: "글을 일정, 할 일, 노트로 정리하고 인터넷에서 일정 찾기", period: "악용 감시를 위해 최대 30일" },
+  { name: "Google LLC (Gmail)", contact: "Google의 개인정보 문의 창구", country: "미국 등", items: "이메일, 인증이나 비밀번호 재설정 링크가 담긴 메일", when: "가입하거나 비밀번호를 재설정할 때", purpose: "가입 인증과 비밀번호 재설정 메일 발송", period: "보낸 메일함에서 지울 때까지" },
   { name: "Google, Apple, Mozilla, Microsoft 중 쓰는 브라우저의 회사", contact: "각 회사의 개인정보 문의 창구", country: "미국 등", items: "알림 주소, 암호화된 알림 내용", when: "켜 둔 알림을 보낼 때", purpose: "기기에 알림 전달", period: "알림이 전달될 때까지" },
 ];
 
@@ -63,7 +64,7 @@ export default function PrivacyPage() {
         <dt>연락처</dt><dd>{company.contact}</dd>
       </dl>
     </section>)}
-    <p>국외 이전을 원하지 않으면 가입하지 않거나 탈퇴하면 돼요. Supabase와 Vercel 없이는 서비스를 이용할 수 없어요. OpenAI는 입력창을 쓰지 않으면, 알림 회사는 알림을 켜지 않으면 정보가 가지 않아요.</p>
+    <p>국외 이전을 원하지 않으면 가입하지 않거나 탈퇴하면 돼요. Supabase, Vercel, Gmail 없이는 서비스를 이용할 수 없어요. OpenAI는 입력창을 쓰지 않으면, 알림 회사는 알림을 켜지 않으면 정보가 가지 않아요.</p>
     <p>날씨를 보여줄 때는 설정한 지역 이름만 Open-Meteo에 보내요. 누가 물었는지는 보내지 않아요.</p>
 
     <h2>6. 이용자의 권리</h2>
@@ -80,9 +81,7 @@ export default function PrivacyPage() {
     </ul>
 
     <h2>9. 개인정보 보호책임자</h2>
-    {OPERATOR.name && OPERATOR.email
-      ? <p>{OPERATOR.name} · <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a></p>
-      : <p>정식 공개 전에 이름과 연락처를 여기에 적을게요.</p>}
+    <p>{OPERATOR.name} · <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a></p>
     <p>다른 기관의 도움이 필요하면 아래로 문의할 수 있어요.</p>
     <ul>
       <li>개인정보분쟁조정위원회: 1833-6972, <a href="https://www.kopico.go.kr">kopico.go.kr</a></li>
