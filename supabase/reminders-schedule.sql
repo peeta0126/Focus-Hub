@@ -8,6 +8,7 @@ select cron.schedule('send-reminders', '*/5 * * * *', $$
   select net.http_post(
     url := 'https://<project-ref>.supabase.co/functions/v1/reminders',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-reminder-secret', (select cron_secret from public.reminder_config)),
-    body := '{}'::jsonb
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000 -- The first call after a quiet spell takes longer than the default 5 seconds.
   )
 $$);
