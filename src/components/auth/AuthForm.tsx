@@ -6,7 +6,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { authErrorMessage } from "@/lib/auth";
 
 type Mode = "login" | "signup" | "forgot" | "reset" | "resend";
-type Field = "email" | "password" | "confirmPassword";
+type Field = "email" | "password" | "confirmPassword" | "agree";
 const copy: Record<Mode, { title: string; description: string; button: string }> = {
   login: { title: "다시 만나서 반가워요", description: "개인 작업 공간에 로그인하세요.", button: "로그인" },
   signup: { title: "나만의 작업 공간 만들기", description: "이메일 인증 후 빈 개인 작업 공간에서 시작하세요.", button: "회원가입" },
@@ -15,13 +15,13 @@ const copy: Record<Mode, { title: string; description: string; button: string }>
   resend: { title: "이메일 인증 안내", description: "가입한 이메일을 입력하면 인증 메일을 다시 보내드립니다. 스팸함도 확인해주세요.", button: "인증 메일 재전송" },
 };
 
-export function AuthForm({ mode, initialError = "" }: { mode: Mode; initialError?: string }) {
+export function AuthForm({ mode, initialError = "", initialMessage = "" }: { mode: Mode; initialError?: string; initialMessage?: string }) {
   const router = useRouter();
   const busy = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [error, setError] = useState(initialError);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(initialMessage);
   const [cooldown, setCooldown] = useState(0);
   const [completed, setCompleted] = useState(false);
   const hasPassword = mode === "login" || mode === "signup" || mode === "reset";
@@ -49,6 +49,7 @@ export function AuthForm({ mode, initialError = "" }: { mode: Mode; initialError
     const minLength = mode === "login" ? 6 : 8;
     if (hasPassword && password.length < minLength) nextErrors.password = `비밀번호는 ${minLength}자 이상이어야 합니다.`;
     if (needsConfirmation && password !== confirmPassword) nextErrors.confirmPassword = "비밀번호가 일치하지 않습니다.";
+    if (mode === "signup" && !values.get("agree")) nextErrors.agree = "확인하고 체크해주세요.";
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       form.querySelector<HTMLInputElement>(`[name="${Object.keys(nextErrors)[0]}"]`)?.focus();
@@ -121,6 +122,11 @@ export function AuthForm({ mode, initialError = "" }: { mode: Mode; initialError
     {mode !== "reset" && field("email", "이메일", "email", "email")}
     {hasPassword && field("password", mode === "reset" ? "새 비밀번호" : "비밀번호", "password", mode === "login" ? "current-password" : "new-password")}
     {needsConfirmation && field("confirmPassword", "비밀번호 확인", "password", "new-password")}
+    {mode === "signup" && <div className="auth-agree">
+      <label><input type="checkbox" name="agree" required disabled={isSubmitting || completed} aria-invalid={Boolean(errors.agree)} aria-describedby={errors.agree ? "agree-error" : undefined} /><span>만 14세 이상이고, 개인정보 처리방침을 확인했어요.</span></label>
+      <small className="auth-hint">입력창에 적은 글은 정리를 위해 OpenAI(미국)로 전송돼요. <Link href="/privacy">개인정보 처리방침 보기</Link></small>
+      {errors.agree && <small id="agree-error" className="field-error">{errors.agree}</small>}
+    </div>}
     {error && <p className="login-error" role="alert">{error}</p>}
     {message && <p className="auth-success" role="status">{message}</p>}
     {!completed && <button type="submit" className="button primary login-button" disabled={isSubmitting || cooldown > 0}>{isSubmitting ? "처리 중…" : cooldown > 0 ? `${cooldown}초 후 다시 전송` : content.button}</button>}
@@ -128,6 +134,7 @@ export function AuthForm({ mode, initialError = "" }: { mode: Mode; initialError
       {mode === "login" ? <><Link href="/signup">회원가입</Link><Link href="/forgot-password">비밀번호 찾기</Link></> : mode === "reset" ? <><Link href="/">대시보드로 이동</Link><Link href="/forgot-password">재설정 메일 다시 요청</Link></> : <Link href="/login">로그인으로 돌아가기</Link>}
       {mode !== "reset" && mode !== "resend" && <Link href="/auth/resend">인증 메일 재전송</Link>}
       {mode === "signup" && <Link href="/forgot-password">비밀번호 찾기</Link>}
+      {mode !== "signup" && <Link href="/privacy">개인정보 처리방침</Link>}
     </nav>
   </form>;
 }

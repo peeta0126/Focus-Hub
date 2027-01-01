@@ -23,6 +23,10 @@
 .auth-links a { display: inline-flex; align-items: center; min-height: 36px; color: var(--subtext); font-size: 12px; text-decoration: underline; text-underline-offset: 4px; }
 .auth-links a:hover { color: var(--accent); }
 .login-form .auth-success { padding: 16px; border: 1px solid var(--accent); border-radius: 10px; color: var(--text); background: var(--accent-soft); overflow-wrap: anywhere; }
+.auth-agree { display: grid; gap: 8px; }
+.auth-agree label { display: flex; gap: 10px; align-items: flex-start; min-height: 24px; font-size: 13px; line-height: 1.6; cursor: pointer; }
+.auth-agree input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent); }
+.auth-agree a { text-decoration: underline; text-underline-offset: 4px; }
 .auth-hint { font-size: 12px; color: var(--subtext); }
 @media (max-width: 767px) {
   .login-page { display: block; }

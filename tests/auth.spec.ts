@@ -9,6 +9,7 @@ async function signup(page: Page, address = email) {
   await page.getByLabel("이메일", { exact: true }).fill(address);
   await page.getByLabel("비밀번호", { exact: true }).fill(password);
   await page.getByLabel("비밀번호 확인").fill(password);
+  await page.getByRole("checkbox", { name: /만 14세 이상/ }).check();
   await page.getByRole("button", { name: "회원가입", exact: true }).click();
   await page.locator("form").evaluate((form: HTMLFormElement) => { form.requestSubmit(); form.requestSubmit(); });
   await expect(page.getByRole("status")).toContainText("가입 요청을 접수했습니다");
@@ -125,6 +126,7 @@ test("provider rate limits and network failures leave the form usable", async ({
   await page.getByLabel("이메일", { exact: true }).fill(email);
   await page.getByLabel("비밀번호", { exact: true }).fill(password);
   await page.getByLabel("비밀번호 확인").fill(password);
+  await page.getByRole("checkbox", { name: /만 14세 이상/ }).check();
   await page.getByRole("button", { name: "회원가입", exact: true }).click();
   await expect(page.locator("form").getByRole("alert")).toContainText("요청이 너무 많습니다");
   await expect(page.getByRole("button", { name: "회원가입", exact: true })).toBeEnabled();
@@ -163,4 +165,48 @@ test("pages verify the token without asking the Auth server and reject a forged 
   for (const path of ["/", "/tasks"]) {
     expect(new URL((await page.request.get(path)).url()).pathname).toBe("/login");
   }
+});
+
+test("the privacy policy opens without signing in, and signing up needs the box ticked", async ({ page }) => {
+  let signupRequests = 0;
+  page.on("request", (req) => { if (req.url().includes("/auth/v1/signup")) signupRequests++; });
+  await page.goto("/signup");
+  await page.getByLabel("이메일", { exact: true }).fill(email);
+  await page.getByLabel("비밀번호", { exact: true }).fill(password);
+  await page.getByLabel("비밀번호 확인").fill(password);
+  await page.getByRole("button", { name: "회원가입", exact: true }).click();
+  await expect(page.getByText("확인하고 체크해주세요.")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /만 14세 이상/ })).toBeFocused();
+  expect(signupRequests).toBe(0);
+  await page.getByRole("link", { name: "개인정보 처리방침 보기" }).click();
+  await expect(page).toHaveURL("/privacy");
+  await expect(page.getByRole("heading", { level: 1, name: "개인정보 처리방침" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
+
+test("deleting the account needs the password and removes only that person's records", async ({ page, request }) => {
+  const join = async (address: string) => {
+    const account = await (await request.post(`${fixture}/auth/v1/signup`, { data: { email: address, password } })).json();
+    const session = await (await request.post(`${fixture}/auth/v1/verify`, { data: { token_hash: account.id, type: "signup" } })).json();
+    await request.post(`${fixture}/rest/v1/notes`, { headers: { Authorization: `Bearer ${session.access_token}` }, data: { user_id: account.id, title: address } });
+  };
+  const notes = async () => (await (await request.get(`${fixture}/__test/data`)).json()).notes.map((note: { title: string }) => note.title);
+  await join(email);
+  await join("stays@example.test");
+  await login(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "회원 탈퇴" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("비밀번호").fill("Wrong-password-123!");
+  await dialog.getByRole("button", { name: "모두 지우고 탈퇴" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("비밀번호가 맞지 않아요");
+  expect(await notes()).toEqual([email, "stays@example.test"]);
+
+  await dialog.getByLabel("비밀번호").fill(password);
+  await dialog.getByRole("button", { name: "모두 지우고 탈퇴" }).click();
+  await expect(page).toHaveURL("/login?deleted=1");
+  await expect(page.getByRole("status")).toContainText("탈퇴가 끝났어요");
+  expect(await notes()).toEqual(["stays@example.test"]);
+  await page.goto("/notes");
+  await expect(page).toHaveURL("/login");
 });

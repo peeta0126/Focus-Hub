@@ -2,9 +2,9 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Toast, type ToastTone } from "@/components/common/Toast";
-import { LogoutButton } from "@/components/layout/LogoutButton";
 import { PageHeading } from "@/components/layout/PageHeading";
 import { ThemePicker } from "@/components/layout/ThemeToggle";
+import { AccountCard } from "@/components/preferences/AccountCard";
 import { PreferenceCards } from "@/components/preferences/PreferenceCards";
 import { ReminderCard } from "@/components/preferences/ReminderCard";
 import { DEFAULT_TIME_ZONE } from "@/lib/date";
@@ -47,7 +47,7 @@ export default function SettingsPage() {
         <div className="card-header"><h2 className="card-title">날씨</h2></div>
         <div className="field"><label htmlFor="location">날씨 지역</label><div className="inline-form"><input id="location" className="input" value={location} maxLength={40} placeholder="예: 서울" onChange={(event) => setLocation(event.target.value)} disabled={loading} /><button className="button primary" disabled={loading}>저장</button></div></div>
       </form>
-      <section className="card card-pad"><div className="card-header"><h2 className="card-title">계정</h2></div><LogoutButton className="button" /></section>
+      <AccountCard />
     </div>
     {toast && <Toast message={toast.message} tone={toast.tone} onDone={() => setToast(null)} />}
   </main>;

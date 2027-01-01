@@ -28,6 +28,24 @@ http://localhost:3000/auth/confirm?type=recovery
 <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery">비밀번호 재설정</a>
 ```
 
+### 가입 메일 발송 (다른 사람에게 공개하기 전 필수)
+
+Supabase 기본 메일은 프로젝트 팀원 주소로만, 시간당 몇 통만 보냅니다. 다른 사람이 가입하려면 [SMTP 설정](https://supabase.com/docs/guides/auth/auth-smtp)이 필요합니다.
+
+| 상황 | 권장 | SMTP 값 |
+| --- | --- | --- |
+| 도메인이 없고 지인 몇 명에게 공개 | 서비스용으로 새로 만든 Gmail과 [앱 비밀번호](https://support.google.com/accounts/answer/185833) | `smtp.gmail.com`, 포트 `465`, 사용자는 Gmail 주소 |
+| 도메인이 있거나 널리 공개 | [Resend](https://resend.com/docs/send-with-supabase-smtp)에서 도메인 인증 | `smtp.resend.com`, 포트 `465`, 사용자는 `resend` |
+
+비밀번호나 API 키는 Supabase 화면에만 입력합니다. 메일 회사를 정하면 [개인정보 처리방침](src/app/privacy/page.tsx)의 처리위탁 목록(`TRANSFERS`)에도 추가합니다. 위의 `token_hash` 템플릿을 쓰지 않으면 가입한 브라우저가 아닌 곳(예: 휴대폰 메일 앱)에서 링크를 열 때 인증에 실패합니다.
+
+## AI 한도와 회원 탈퇴
+
+- `claim_ai_use()`가 AI 요청 전에 횟수를 셉니다. 기본은 한국 시간 하루에 글 정리 10번, 인터넷 검색 1번이고, AI가 실패해도 횟수에 포함합니다. 함수가 없거나 오류가 나면 유료 요청을 보내지 않습니다.
+- 한 사람의 한도를 바꾸려면 SQL Editor에서 `ai_limits`에 행을 넣습니다.
+- `delete_own_account()`는 5분 안에 비밀번호로 로그인한 세션에서만 동작하고, 외래 키의 `on delete cascade`로 모든 기록을 함께 지웁니다.
+- 공개 전에 [operator.ts](src/lib/operator.ts)에 보호책임자 이름과 연락처를 채웁니다.
+
 운영 SMTP와 발송 제한은 공급자 설정을 확인해야 합니다. 메일 발송 API 성공을 실제 수신 성공으로 간주하지 않습니다. 비밀번호·인증 토큰·실제 연결 문자열은 문서와 저장소에 기록하지 않습니다.
 
 ## DB와 계정 격리

@@ -45,6 +45,13 @@ async function findRemoval(supabase: SupabaseClient, userId: string, requests: D
   };
 }
 
+/** Counts one paid request for the signed-in person; the database holds the daily limits. Any doubt means no. */
+async function claimAiUse(supabase: SupabaseClient, kind: "organize" | "search"): Promise<"ok" | "used-up" | "unknown"> {
+  const { data, error } = await supabase.rpc("claim_ai_use", { use_kind: kind });
+  if (error || typeof data !== "number") { console.error("Failed to count AI use", error); return "unknown"; }
+  return data < 0 ? "used-up" : "ok";
+}
+
 export async function POST(request: Request) {
   // Only signed-in users may spend the API key.
   const supabase = await createClient();
@@ -71,6 +78,9 @@ export async function POST(request: Request) {
   if (body.search === true) {
     // The free parser cannot look anything up, so a failed search is reported instead of replaced.
     if (!apiKey) return fail("인터넷 검색은 AI 키가 있어야 쓸 수 있어요.", 503);
+    const claim = await claimAiUse(supabase, "search");
+    if (claim === "used-up") return fail("오늘 쓸 수 있는 인터넷 검색을 다 썼어요. 내일 다시 쓸 수 있어요.", 429);
+    if (claim === "unknown") return fail("사용 횟수를 확인하지 못했어요. 잠시 뒤 다시 시도해주세요.", 503);
     try {
       const { items, message } = await searchWithAI(text, today, timeZone, apiKey, process.env.OPENAI_MODEL || DEFAULT_ORGANIZE_MODEL);
       const notice = items.length ? `인터넷에서 찾은 내용이에요. 등록 전에 출처에서 날짜를 확인하세요. ${message}` : message || "조건에 맞는 일정을 찾지 못했어요.";
@@ -84,6 +94,13 @@ export async function POST(request: Request) {
   let deleting = looksLikeDeletion(text);
   if (!apiKey && deleting) return fail("일정 삭제는 AI 키가 있어야 쓸 수 있어요. 캘린더에서 직접 지워주세요.", 503);
   if (!apiKey) return withRules("AI 키가 설정되지 않아 기본 규칙으로 정리했어요. 내용을 확인해주세요.");
+
+  const claim = await claimAiUse(supabase, "organize");
+  if (claim !== "ok") {
+    const reason = claim === "used-up" ? "오늘 쓸 수 있는 AI 정리를 다 썼어요." : "AI 사용 횟수를 확인하지 못했어요.";
+    if (deleting) return fail(`${reason} 캘린더에서 직접 지워주세요.`, claim === "used-up" ? 429 : 503);
+    return withRules(`${reason} 대신 기본 규칙으로 정리했으니 내용을 확인해주세요.`);
+  }
 
   try {
     const model = process.env.OPENAI_MODEL || DEFAULT_ORGANIZE_MODEL;

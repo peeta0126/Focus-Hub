@@ -22,8 +22,8 @@ const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256
 const jwk = { ...publicKey.export({ format: "jwk" }), alg: "ES256", use: "sig", key_ops: ["verify"], kid: randomUUID() };
 const reminderKey = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, "base64url"), Buffer.from(jwk.y, "base64url")]).toString("base64url");
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
-function session(user) {
-  const payload = { sub: user.id, email: user.email, user_metadata: user.user_metadata, session_id: randomUUID(), role: "authenticated", aud: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 };
+function session(user, method = "otp") {
+  const payload = { sub: user.id, email: user.email, user_metadata: user.user_metadata, session_id: randomUUID(), role: "authenticated", aud: "authenticated", amr: [{ method, timestamp: Math.floor(Date.now() / 1000) }], exp: Math.floor(Date.now() / 1000) + 3600 };
   const unsigned = `${encode({ alg: "ES256", typ: "JWT", kid: jwk.kid })}.${encode(payload)}`;
   const token = `${unsigned}.${sign("sha256", Buffer.from(unsigned), { key: privateKey, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
   sessions.set(token, user);
@@ -68,7 +68,7 @@ createServer(async (req, res) => {
     const account = users.get(body.email);
     if (!account || account.password !== body.password) return fail("invalid_credentials", "Invalid credentials");
     if (!account.email_confirmed_at) return fail("email_not_confirmed", "Email not confirmed");
-    return send(200, session(account));
+    return send(200, session(account, "password"));
   }
   if (url.pathname === "/auth/v1/user") {
     userLookups++;
@@ -85,6 +85,15 @@ createServer(async (req, res) => {
     if (!user) return fail("unauthorized", "Unauthorized", 401);
     // Any valid P-256 point works as a key; nothing is ever sent from the tests.
     if (url.pathname.endsWith("/rpc/reminder_public_key")) return send(200, reminderKey);
+    // Like delete_own_account(): only within five minutes of entering the password.
+    if (url.pathname.endsWith("/rpc/delete_own_account")) {
+      const claims = JSON.parse(Buffer.from(req.headers.authorization.split(".")[1], "base64url"));
+      if (!claims.amr?.some((item) => item.method === "password" && item.timestamp > Date.now() / 1000 - 300)) return fail("42501", "recent password sign-in required", 403);
+      users.delete(user.email);
+      for (const [token, owner] of sessions) if (owner === user) sessions.delete(token);
+      for (const name of Object.keys(tables)) tables[name] = tables[name].filter((row) => row.user_id !== user.id);
+      return send(204);
+    }
     const table = url.pathname.split("/").at(-1);
     if (tables[table]) {
       const rows = tables[table];

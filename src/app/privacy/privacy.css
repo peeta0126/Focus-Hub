@@ -1,0 +1,14 @@
+.privacy-page { max-width: 720px; margin: 0 auto; padding: max(32px,env(safe-area-inset-top)) 24px max(64px,env(safe-area-inset-bottom)); color: var(--text); font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; }
+.privacy-page h1 { margin: 16px 0; font-size: 28px; line-height: 1.4; }
+.privacy-page h2 { margin: 40px 0 8px; font-size: 18px; }
+.privacy-page h3 { margin: 0 0 8px; font-size: 15px; }
+.privacy-page p { margin: 8px 0; }
+.privacy-page ul { margin: 8px 0; padding-left: 20px; list-style: disc; }
+.privacy-page li { margin: 6px 0; }
+.privacy-page a { text-decoration: underline; text-underline-offset: 4px; }
+.privacy-page .privacy-home { display: inline-flex; align-items: center; min-height: 44px; }
+.privacy-date { color: var(--subtext); font-size: 13px; }
+.privacy-company { margin: 12px 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.privacy-company dl { display: grid; grid-template-columns: 84px minmax(0,1fr); gap: 4px 12px; margin: 0; font-size: 14px; }
+.privacy-company dt { color: var(--subtext); }
+.privacy-company dd { margin: 0; }

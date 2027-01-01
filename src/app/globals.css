@@ -223,6 +223,8 @@ html.modal-open, html.modal-open body { overflow: hidden; }
 .nav-label-edit svg { width: 16px; height: 16px; }
 .sidebar-is-collapsed .nav-label-edit { justify-content: center; padding-inline: 0; }
 @media (min-width: 768px) and (max-width: 1023px) { .nav-label-edit { justify-content: center; padding-inline: 0; } }
+.account-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.editor-hint a { text-decoration: underline; text-underline-offset: 4px; }
 .editor-hint { margin: 0; color: var(--subtext); font-size: 13px; }
 .editor-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .editor-row { display: flex; align-items: center; gap: 6px; }
